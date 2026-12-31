@@ -101,30 +101,13 @@
     #treeViewContainer {
       touch-action: none;
     }
-
-    /* Editable header text cue */
-    .editable-header {
-      border-radius: 6px;
-      padding: 0 4px;
-      margin: 0 -4px;
-      cursor: text;
-      transition: background-color 0.15s ease, box-shadow 0.15s ease;
-    }
-    .editable-header:hover {
-      background-color: #F2EDE4;
-    }
-    .editable-header:focus {
-      outline: none;
-      background-color: #FFFFFF;
-      box-shadow: 0 0 0 2px rgba(90, 114, 99, 0.35);
-    }
   </style>
 </head>
 <body class="bg-cream-100 text-charcoal-900 font-sans h-screen w-screen overflow-hidden flex flex-col selection:bg-sage-100 selection:text-sage-700">
 
   <!-- ==================== TOP HEADER ==================== -->
   <header class="z-30 bg-white/90 backdrop-blur-md border-b border-cream-300 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
-    <!-- Brand (Editable Title & Subtitle) -->
+    <!-- Brand -->
     <div class="flex items-center gap-2.5 min-w-0 shrink-0">
       <div class="w-9 h-9 rounded-xl bg-sage-500 text-white flex items-center justify-center shadow-sm shrink-0">
         <!-- Tree Icon -->
@@ -135,18 +118,12 @@
       <div class="hidden sm:block leading-tight">
         <h1
           id="appTitle"
-          contenteditable="true"
-          spellcheck="false"
-          title="Klik untuk mengedit judul"
-          class="editable-header font-serif font-semibold text-base text-charcoal-900 tracking-tight"
+          class="font-serif font-semibold text-base text-charcoal-900 tracking-tight"
         >Silsilah Keluarga</h1>
         <p
           id="appSubtitle"
-          contenteditable="true"
-          spellcheck="false"
-          title="Klik untuk mengedit subjudul"
-          class="editable-header text-[11px] text-charcoal-700/70 font-medium"
-        >Keluarga Besar Santoso</p>
+          class="text-[11px] text-charcoal-700/70 font-medium"
+        >Keluarga Besar Tedjapamerat</p>
       </div>
     </div>
 
@@ -429,8 +406,6 @@
       let lastPinchDist = 0;
 
       // DOM Elements
-      const appTitle = document.getElementById('appTitle');
-      const appSubtitle = document.getElementById('appSubtitle');
       const treeViewContainer = document.getElementById('treeViewContainer');
       const directoryViewContainer = document.getElementById('directoryViewContainer');
       const canvasStage = document.getElementById('canvasStage');
@@ -514,24 +489,6 @@
         confirmModal.classList.remove('hidden');
       };
 
-      // ==================== EDITABLE HEADER (Synced to Supabase) ====================
-      const commitHeaderEdit = () => {
-        const titleText = appTitle.textContent.trim() || 'Silsilah Keluarga';
-        const subtitleText = appSubtitle.textContent.trim() || 'Keluarga Besar Santoso';
-        appTitle.textContent = titleText;
-        appSubtitle.textContent = subtitleText;
-        document.title = `${titleText} — Interactive Family Tree`;
-
-        if (window.FamilyCloud?.isConfigured() && window.FamilyCloud?.upsertSettings) {
-          window.FamilyCloud.upsertSettings({ title: titleText, subtitle: subtitleText })
-            .then(() => showToast('Judul silsilah tersimpan ke cloud.'))
-            .catch((err) => {
-              console.error('Settings sync error:', err);
-              showToast('Gagal menyimpan judul ke cloud');
-            });
-        }
-      };
-
       // ==================== SUPABASE-ONLY DATA LAYER ====================
       const loadDataFromCloud = async () => {
         window.ChildOrder?.ensureModalControls(memberForm);
@@ -540,16 +497,7 @@
           return;
         }
         try {
-          const [cloudMembers, settings] = await Promise.all([
-            window.FamilyCloud.fetchMembers(),
-            window.FamilyCloud.fetchSettings ? window.FamilyCloud.fetchSettings() : Promise.resolve(null),
-          ]);
-
-          if (settings) {
-            appTitle.textContent = settings.title || 'Silsilah Keluarga';
-            appSubtitle.textContent = settings.subtitle || 'Keluarga Besar Santoso';
-            document.title = `${appTitle.textContent} — Interactive Family Tree`;
-          }
+          const cloudMembers = await window.FamilyCloud.fetchMembers();
 
           if (Array.isArray(cloudMembers)) {
             members = cloudMembers;
