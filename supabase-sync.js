@@ -2,11 +2,11 @@ window.FamilyCloud = (() => {
   const SUPABASE_URL = 'https://bhbtjgcycpvbgudnauji.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_42oDOJg1onldbCkgBE6vxg_LV432I4I';
   const TABLE = 'family_members';
+  const SETTINGS_TABLE = 'app_settings';
   const BUCKET = 'family-photos';
 
   const headers = {
     apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
     'Content-Type': 'application/json',
   };
 
@@ -47,6 +47,33 @@ window.FamilyCloud = (() => {
     if (!res.ok) throw new Error(`Supabase write failed (${res.status})`);
   }
 
+  async function fetchSettings() {
+    if (!isConfigured()) return null;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${SETTINGS_TABLE}?id=eq.default&select=id,title,subtitle`, { headers });
+    if (!res.ok) throw new Error(`Supabase settings read failed (${res.status})`);
+    const rows = await res.json();
+    return rows[0] || null;
+  }
+
+  async function upsertSettings(settings) {
+    if (!isConfigured()) return null;
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${SETTINGS_TABLE}?on_conflict=id`, {
+      method: 'POST',
+      headers: {
+        ...headers,
+        Prefer: 'resolution=merge-duplicates,return=representation',
+      },
+      body: JSON.stringify([{
+        id: 'default',
+        title: settings.title,
+        subtitle: settings.subtitle,
+        updated_at: new Date().toISOString(),
+      }]),
+    });
+    if (!res.ok) throw new Error(`Supabase settings write failed (${res.status})`);
+    return res.json();
+  }
+
   async function uploadPhotoDataUrl(memberId, dataUrl) {
     if (!isConfigured() || !dataUrl || !dataUrl.startsWith('data:')) return dataUrl;
     const blob = await (await fetch(dataUrl)).blob();
@@ -56,7 +83,6 @@ window.FamilyCloud = (() => {
       method: 'POST',
       headers: {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': blob.type || 'image/jpeg',
         'x-upsert': 'true',
       },
@@ -66,5 +92,12 @@ window.FamilyCloud = (() => {
     return `${SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
   }
 
-  return { isConfigured, fetchMembers, upsertMembers, uploadPhotoDataUrl };
+  return {
+    isConfigured,
+    fetchMembers,
+    upsertMembers,
+    fetchSettings,
+    upsertSettings,
+    uploadPhotoDataUrl,
+  };
 })();
