@@ -96,13 +96,35 @@
     /* Grab cursors */
     .grabbing { cursor: grabbing !important; }
     .grab { cursor: grab; }
+
+    /* Disable browser default pinch/pan on canvas so custom pinch-zoom works smoothly */
+    #treeViewContainer {
+      touch-action: none;
+    }
+
+    /* Editable header text cue */
+    .editable-header {
+      border-radius: 6px;
+      padding: 0 4px;
+      margin: 0 -4px;
+      cursor: text;
+      transition: background-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .editable-header:hover {
+      background-color: #F2EDE4;
+    }
+    .editable-header:focus {
+      outline: none;
+      background-color: #FFFFFF;
+      box-shadow: 0 0 0 2px rgba(90, 114, 99, 0.35);
+    }
   </style>
 </head>
 <body class="bg-cream-100 text-charcoal-900 font-sans h-screen w-screen overflow-hidden flex flex-col selection:bg-sage-100 selection:text-sage-700">
 
   <!-- ==================== TOP HEADER ==================== -->
   <header class="z-30 bg-white/90 backdrop-blur-md border-b border-cream-300 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-2 sm:gap-4 shrink-0">
-    <!-- Brand -->
+    <!-- Brand (Editable Title & Subtitle) -->
     <div class="flex items-center gap-2.5 min-w-0 shrink-0">
       <div class="w-9 h-9 rounded-xl bg-sage-500 text-white flex items-center justify-center shadow-sm shrink-0">
         <!-- Tree Icon -->
@@ -111,8 +133,20 @@
         </svg>
       </div>
       <div class="hidden sm:block leading-tight">
-        <h1 class="font-serif font-semibold text-base text-charcoal-900 tracking-tight">Silsilah Keluarga</h1>
-        <p class="text-[11px] text-charcoal-700/70 font-medium">Keluarga Besar Santoso</p>
+        <h1
+          id="appTitle"
+          contenteditable="true"
+          spellcheck="false"
+          title="Klik untuk mengedit judul"
+          class="editable-header font-serif font-semibold text-base text-charcoal-900 tracking-tight"
+        >Silsilah Keluarga</h1>
+        <p
+          id="appSubtitle"
+          contenteditable="true"
+          spellcheck="false"
+          title="Klik untuk mengedit subjudul"
+          class="editable-header text-[11px] text-charcoal-700/70 font-medium"
+        >Keluarga Besar Santoso</p>
       </div>
     </div>
 
@@ -175,11 +209,6 @@
           <button id="btnImportJson" class="w-full text-left px-3.5 py-2 hover:bg-cream-100 flex items-center gap-2.5 text-charcoal-800">
             <svg class="w-4 h-4 text-sage-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
             Import JSON
-          </button>
-          <div class="my-1 border-t border-cream-200"></div>
-          <button id="btnResetData" class="w-full text-left px-3.5 py-2 hover:bg-terracotta-50 flex items-center gap-2.5 text-terracotta-600">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-            Reset Sample Data
           </button>
         </div>
       </div>
@@ -272,11 +301,11 @@
     <div class="hidden sm:flex items-center gap-2 text-charcoal-700/60">
       <span>Geser untuk pan</span>
       <span>•</span>
-      <span>Scroll untuk zoom</span>
+      <span>Scroll / cubit untuk zoom</span>
       <span>•</span>
       <span>Klik kartu untuk profil</span>
     </div>
-    <div class="sm:hidden text-charcoal-700/60">Tersimpan otomatis</div>
+    <div class="sm:hidden text-charcoal-700/60">Cubit untuk zoom</div>
   </footer>
 
   <!-- ==================== ADD / EDIT MEMBER MODAL ==================== -->
@@ -375,8 +404,6 @@
   <!-- ==================== APPLICATION SCRIPT ==================== -->
   <script>
     (() => {
-      const STORAGE_KEY = 'silsilah_keluarga_data_v1';
-
       // Node & Layout Constants
       const CARD_W = 192;
       const CARD_H = 88;
@@ -385,180 +412,7 @@
       const LEVEL_GAP = 148;
       const CANVAS_PAD = 120;
 
-      // Realistic 3-generation Indonesian family sample data
-      const SAMPLE_DATA = [
-        // Generation 1: Grandparents
-        {
-          id: 'p1',
-          name: 'H. Ahmad Santoso',
-          label: 'Kakek',
-          gender: 'M',
-          birthYear: '1942',
-          deathYear: '2019',
-          birthPlace: 'Yogyakarta',
-          bio: 'Pensiunan guru sejarah yang sangat menyukai wayang kulit dan berkebun di halaman rumah. Menjadi teladan ketenangan bagi seluruh keluarga besar.',
-          spouseId: 'p2',
-          parentIds: []
-        },
-        {
-          id: 'p2',
-          name: 'Hj. Siti Aminah',
-          label: 'Nenek',
-          gender: 'F',
-          birthYear: '1946',
-          deathYear: '',
-          birthPlace: 'Solo, Jawa Tengah',
-          bio: 'Ahli membuat gudeg dan kue tradisional. Rumahnya di Yogyakarta selalu menjadi pusat berkumpulnya anak dan cucu setiap Lebaran.',
-          spouseId: 'p1',
-          parentIds: []
-        },
-
-        // Generation 2: Parents & Aunts/Uncles
-        {
-          id: 'p3',
-          name: 'Budi Santoso',
-          label: 'Anak ke-1',
-          childOrder: '1',
-          gender: 'M',
-          birthYear: '1970',
-          deathYear: '',
-          birthPlace: 'Yogyakarta',
-          bio: 'Bekerja sebagai arsitek di Depok. Hobi bersepeda di akhir pekan dan mendokumentasikan foto-foto lama keluarga.',
-          spouseId: 'p4',
-          parentIds: ['p1', 'p2']
-        },
-        {
-          id: 'p4',
-          name: 'Ratna Wulandari',
-          label: 'Menantu',
-          gender: 'F',
-          birthYear: '1973',
-          deathYear: '',
-          birthPlace: 'Bandung, Jawa Barat',
-          bio: 'Dosen sastra Indonesia sekaligus penulis buku anak. Sangat menyukai tanaman hias dan kopi susu gula aren.',
-          spouseId: 'p3',
-          parentIds: []
-        },
-        {
-          id: 'p5',
-          name: 'Dewi Lestari',
-          label: 'Anak ke-2',
-          childOrder: '2',
-          gender: 'F',
-          birthYear: '1974',
-          deathYear: '',
-          birthPlace: 'Yogyakarta',
-          bio: 'Dokter gigi di Jakarta Selatan yang hangat dan ramah. Aktif di kegiatan sosial dan komunitas kesehatan ibu & anak.',
-          spouseId: 'p6',
-          parentIds: ['p1', 'p2']
-        },
-        {
-          id: 'p6',
-          name: 'Hendra Wijaya',
-          label: 'Menantu',
-          gender: 'M',
-          birthYear: '1972',
-          deathYear: '',
-          birthPlace: 'Surabaya, Jawa Timur',
-          bio: 'Insinyur sipil dan penggemar fotografi alam. Sering mengajak keluarga besar liburan ke pegunungan.',
-          spouseId: 'p5',
-          parentIds: []
-        },
-        {
-          id: 'p7',
-          name: 'Rizky Pratama',
-          label: 'Anak ke-3',
-          childOrder: '3',
-          gender: 'M',
-          birthYear: '1980',
-          deathYear: '',
-          birthPlace: 'Yogyakarta',
-          bio: 'Pengusaha kedai kopi lokal di Sleman. Dikenal humoris dan paling rajin menghidupkan suasana saat arisan keluarga.',
-          spouseId: 'p8',
-          parentIds: ['p1', 'p2']
-        },
-        {
-          id: 'p8',
-          name: 'Nadia Kusuma',
-          label: 'Menantu',
-          gender: 'F',
-          birthYear: '1983',
-          deathYear: '',
-          birthPlace: 'Semarang, Jawa Tengah',
-          bio: 'Desainer grafis dan pengelola brand kerajinan kain tenun lokal.',
-          spouseId: 'p7',
-          parentIds: []
-        },
-
-        // Generation 3: Children / Cousins
-        {
-          id: 'p9',
-          name: 'Dimas Santoso',
-          label: 'Cucu ke-1',
-          childOrder: '1',
-          gender: 'M',
-          birthYear: '1998',
-          deathYear: '',
-          birthPlace: 'Depok, Jawa Barat',
-          bio: 'Software engineer yang merintis aplikasi silsilah keluarga ini agar generasi berikutnya tetap saling mengenal.',
-          spouseId: '',
-          parentIds: ['p3', 'p4']
-        },
-        {
-          id: 'p10',
-          name: 'Alya Putri Santoso',
-          label: 'Cucu ke-2',
-          childOrder: '2',
-          gender: 'F',
-          birthYear: '2002',
-          deathYear: '',
-          birthPlace: 'Depok, Jawa Barat',
-          bio: 'Mahasiswa desain interior yang senang melukis cat air dan membuat jurnal perjalanan.',
-          spouseId: '',
-          parentIds: ['p3', 'p4']
-        },
-        {
-          id: 'p11',
-          name: 'Farhan Wijaya',
-          label: 'Cucu ke-3',
-          childOrder: '1',
-          gender: 'M',
-          birthYear: '2001',
-          deathYear: '',
-          birthPlace: 'Jakarta',
-          bio: 'Lulusan teknik mesin yang hobi memodifikasi motor klasik dan naik gunung.',
-          spouseId: '',
-          parentIds: ['p5', 'p6']
-        },
-        {
-          id: 'p12',
-          name: 'Zahra Amelia Wijaya',
-          label: 'Cucu ke-4',
-          childOrder: '2',
-          gender: 'F',
-          birthYear: '2005',
-          deathYear: '',
-          birthPlace: 'Jakarta',
-          bio: 'Aktif di organisasi debat dan klub musik kampus. Pemain piano favorit nenek.',
-          spouseId: '',
-          parentIds: ['p5', 'p6']
-        },
-        {
-          id: 'p13',
-          name: 'Rayhan Pratama',
-          label: 'Cucu ke-5',
-          childOrder: '1',
-          gender: 'M',
-          birthYear: '2010',
-          deathYear: '',
-          birthPlace: 'Yogyakarta',
-          bio: 'Pelajar SMP yang jago bermain futsal dan bercita-cita menjadi atlet nasional.',
-          spouseId: '',
-          parentIds: ['p7', 'p8']
-        },
-      ];
-
-      // App State
+      // App State (Supabase is the single source of truth — no localStorage)
       let members = [];
       let selectedMemberId = null;
       let draftPhoto = '';
@@ -566,13 +420,17 @@
       let positions = new Map(); // id -> { x, y, gen }
       let canvasSize = { width: 1400, height: 800 };
 
-      // Pan & Zoom State
+      // Pan & Zoom State (plus Pinch-to-Zoom)
       let transform = { x: 0, y: 0, scale: 1 };
       let isDragging = false;
       let dragStart = { x: 0, y: 0 };
       let dragMoved = false;
+      let isPinching = false;
+      let lastPinchDist = 0;
 
       // DOM Elements
+      const appTitle = document.getElementById('appTitle');
+      const appSubtitle = document.getElementById('appSubtitle');
       const treeViewContainer = document.getElementById('treeViewContainer');
       const directoryViewContainer = document.getElementById('directoryViewContainer');
       const canvasStage = document.getElementById('canvasStage');
@@ -656,58 +514,52 @@
         confirmModal.classList.remove('hidden');
       };
 
-      // ==================== STORAGE & SUPABASE SYNC ====================
-      const writeLocalOnly = (list) => {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-        } catch (e) {
-          console.warn('Gagal menyimpan ke localStorage:', e);
+      // ==================== EDITABLE HEADER (Synced to Supabase) ====================
+      const commitHeaderEdit = () => {
+        const titleText = appTitle.textContent.trim() || 'Silsilah Keluarga';
+        const subtitleText = appSubtitle.textContent.trim() || 'Keluarga Besar Santoso';
+        appTitle.textContent = titleText;
+        appSubtitle.textContent = subtitleText;
+        document.title = `${titleText} — Interactive Family Tree`;
+
+        if (window.FamilyCloud?.isConfigured() && window.FamilyCloud?.upsertSettings) {
+          window.FamilyCloud.upsertSettings({ title: titleText, subtitle: subtitleText })
+            .then(() => showToast('Judul silsilah tersimpan ke cloud.'))
+            .catch((err) => {
+              console.error('Settings sync error:', err);
+              showToast('Gagal menyimpan judul ke cloud');
+            });
         }
       };
 
-      const loadData = () => {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed) && parsed.length > 0) {
-              members = parsed;
-              window.ChildOrder?.ensureModalControls(memberForm);
-              return;
-            }
-          }
-        } catch (e) {
-          console.warn('Gagal membaca localStorage:', e);
-        }
-        members = JSON.parse(JSON.stringify(SAMPLE_DATA));
-        writeLocalOnly(members);
+      // ==================== SUPABASE-ONLY DATA LAYER ====================
+      const loadDataFromCloud = async () => {
         window.ChildOrder?.ensureModalControls(memberForm);
-      };
-
-      const saveData = (options = {}) => {
-        const { syncCloud = true } = options;
-        writeLocalOnly(members);
-        if (syncCloud && window.FamilyCloud?.isConfigured()) {
-          window.FamilyCloud.upsertMembers(members).catch((err) => {
-            console.error('Supabase sync error:', err);
-            showToast('Gagal sinkron ke cloud');
-          });
+        if (!window.FamilyCloud?.isConfigured()) {
+          showToast('Supabase belum terkonfigurasi');
+          return;
         }
-      };
-
-      const syncFromCloud = async () => {
-        if (!window.FamilyCloud?.isConfigured()) return;
         try {
-          const cloudMembers = await window.FamilyCloud.fetchMembers();
-          if (Array.isArray(cloudMembers) && cloudMembers.length > 0) {
+          const [cloudMembers, settings] = await Promise.all([
+            window.FamilyCloud.fetchMembers(),
+            window.FamilyCloud.fetchSettings ? window.FamilyCloud.fetchSettings() : Promise.resolve(null),
+          ]);
+
+          if (settings) {
+            appTitle.textContent = settings.title || 'Silsilah Keluarga';
+            appSubtitle.textContent = settings.subtitle || 'Keluarga Besar Santoso';
+            document.title = `${appTitle.textContent} — Interactive Family Tree`;
+          }
+
+          if (Array.isArray(cloudMembers)) {
             members = cloudMembers;
-            writeLocalOnly(members);
             renderTree();
             if (currentView === 'directory') renderDirectory();
             resetView();
           }
         } catch (err) {
           console.error('Supabase load error:', err);
+          showToast('Gagal memuat data dari Supabase');
         }
       };
 
@@ -1031,7 +883,7 @@
         statusGenerations.textContent = `${gens.size || (members.length ? 1 : 0)} Generasi`;
       };
 
-      // ==================== PAN & ZOOM ====================
+      // ==================== PAN & ZOOM (WITH PINCH-TO-ZOOM) ====================
       const applyTransform = () => {
         canvasStage.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`;
         zoomLevelLabel.textContent = `${Math.round(transform.scale * 100)}%`;
@@ -1082,6 +934,12 @@
         applyTransform();
       };
 
+      const getPinchDistance = (t1, t2) => {
+        const dx = t1.clientX - t2.clientX;
+        const dy = t1.clientY - t2.clientY;
+        return Math.hypot(dx, dy);
+      };
+
       treeViewContainer.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
         isDragging = true;
@@ -1108,24 +966,54 @@
       });
 
       treeViewContainer.addEventListener('touchstart', (e) => {
-        if (e.touches.length === 1) {
+        if (e.touches.length === 2) {
+          isPinching = true;
+          isDragging = false;
+          lastPinchDist = getPinchDistance(e.touches[0], e.touches[1]);
+        } else if (e.touches.length === 1) {
+          isPinching = false;
           isDragging = true;
           dragMoved = false;
           dragStart = { x: e.touches[0].clientX - transform.x, y: e.touches[0].clientY - transform.y };
         }
-      }, { passive: true });
+      }, { passive: false });
 
       treeViewContainer.addEventListener('touchmove', (e) => {
+        if (isPinching && e.touches.length === 2) {
+          e.preventDefault();
+          const dist = getPinchDistance(e.touches[0], e.touches[1]);
+          if (lastPinchDist > 0) {
+            const factor = dist / lastPinchDist;
+            const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+            const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+            zoomAt(factor, midX, midY);
+          }
+          lastPinchDist = dist;
+          dragMoved = true;
+          return;
+        }
         if (!isDragging || e.touches.length !== 1) return;
+        e.preventDefault();
         const nx = e.touches[0].clientX - dragStart.x;
         const ny = e.touches[0].clientY - dragStart.y;
         if (Math.abs(nx - transform.x) > 4 || Math.abs(ny - transform.y) > 4) dragMoved = true;
         transform.x = nx;
         transform.y = ny;
         applyTransform();
-      }, { passive: true });
+      }, { passive: false });
 
-      treeViewContainer.addEventListener('touchend', () => { isDragging = false; });
+      treeViewContainer.addEventListener('touchend', (e) => {
+        if (e.touches.length < 2) {
+          isPinching = false;
+          lastPinchDist = 0;
+        }
+        if (e.touches.length === 1) {
+          isDragging = true;
+          dragStart = { x: e.touches[0].clientX - transform.x, y: e.touches[0].clientY - transform.y };
+        } else if (e.touches.length === 0) {
+          isDragging = false;
+        }
+      });
 
       treeViewContainer.addEventListener('wheel', (e) => {
         e.preventDefault();
@@ -1455,7 +1343,7 @@
             photoToSave = await window.FamilyCloud.uploadPhotoDataUrl(memberId, photoToSave);
           } catch (err) {
             console.error('Photo upload error:', err);
-            showToast('Gagal upload foto ke cloud, simpan lokal dulu');
+            showToast('Gagal upload foto ke cloud');
           }
         }
 
@@ -1600,7 +1488,7 @@
         }
       });
 
-      // ==================== DATA MENU (EXPORT / IMPORT / RESET) ====================
+      // ==================== DATA MENU (EXPORT / IMPORT) ====================
       const btnDataMenu = document.getElementById('btnDataMenu');
       const dataMenuDropdown = document.getElementById('dataMenuDropdown');
       btnDataMenu.addEventListener('click', (e) => {
@@ -1656,23 +1544,6 @@
         reader.readAsText(file);
       });
 
-      document.getElementById('btnResetData').addEventListener('click', () => {
-        dataMenuDropdown.classList.add('hidden');
-        openConfirm(
-          'Reset ke Data Contoh?',
-          'Semua perubahan lokal Anda akan diganti dengan data contoh Keluarga Besar Santoso.',
-          () => {
-            members = JSON.parse(JSON.stringify(SAMPLE_DATA));
-            saveData();
-            closeDrawer();
-            renderTree();
-            if (currentView === 'directory') renderDirectory();
-            resetView();
-            showToast('Data contoh berhasil dipulihkan.');
-          }
-        );
-      });
-
       // Confirm modal buttons
       const closeConfirm = () => { confirmModal.classList.add('hidden'); confirmCallback = null; };
       document.getElementById('btnConfirmCancel').addEventListener('click', closeConfirm);
@@ -1684,10 +1555,7 @@
       });
 
       // ==================== INIT ====================
-      loadData();
-      renderTree();
-      resetView();
-      syncFromCloud();
+      loadDataFromCloud();
       window.addEventListener('resize', () => {
         if (currentView === 'tree') resetView();
       });
