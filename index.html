@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-
+<script src="photo-manager.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -559,6 +559,7 @@
       // App State
       let members = [];
       let selectedMemberId = null;
+      let draftPhoto = '';
       let currentView = 'tree'; // 'tree' | 'directory'
       let positions = new Map(); // id -> { x, y, gen }
       let canvasSize = { width: 1400, height: 800 };
@@ -959,9 +960,10 @@
             >
               <div class="absolute top-0 left-0 right-0 h-1 ${topBarColor} opacity-80"></div>
               <div class="flex items-center gap-3">
-                <div class="w-10 h-10 rounded-full ${avatarBg} flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">
-                  ${getInitials(m.name)}
-                </div>
+                ${m.photo
+                  ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-10 h-10 rounded-full object-cover shrink-0 shadow-sm" />`
+                  : `<div class="w-10 h-10 rounded-full ${avatarBg} flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">${getInitials(m.name)}</div>`
+                }
                 <div class="min-w-0 flex-1">
                   <div class="text-[13px] font-semibold text-charcoal-900 truncate leading-tight">${escapeHtml(m.name)}</div>
                   <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
@@ -1153,9 +1155,10 @@
                   const orderBadge = getOrderBadge(m);
                   return `
                     <div data-dir-id="${m.id}" class="bg-white rounded-2xl border border-cream-300 hover:border-sage-500/60 p-4 shadow-sm hover:shadow-card transition cursor-pointer flex items-start gap-3.5">
-                      <div class="w-12 h-12 rounded-full ${avatarBg} flex items-center justify-center text-sm font-bold shrink-0">
-                        ${getInitials(m.name)}
-                      </div>
+                      ${m.photo
+                        ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-12 h-12 rounded-full object-cover shrink-0" />`
+                        : `<div class="w-12 h-12 rounded-full ${avatarBg} flex items-center justify-center text-sm font-bold shrink-0">${getInitials(m.name)}</div>`
+                      }
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2">
                           <h4 class="font-semibold text-charcoal-900 truncate">${escapeHtml(m.name)}</h4>
@@ -1226,9 +1229,10 @@
         drawerBody.innerHTML = `
           <!-- Avatar & Name -->
           <div class="flex items-center gap-4">
-            <div class="w-16 h-16 rounded-2xl ${avatarBg} flex items-center justify-center text-xl font-bold shadow-sm shrink-0">
-              ${getInitials(m.name)}
-            </div>
+            ${m.photo
+              ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-16 h-16 rounded-2xl object-cover shadow-sm shrink-0" />`
+              : `<div class="w-16 h-16 rounded-2xl ${avatarBg} flex items-center justify-center text-xl font-bold shadow-sm shrink-0">${getInitials(m.name)}</div>`
+            }
             <div class="min-w-0">
               <h2 class="font-serif text-xl font-semibold text-charcoal-900 leading-tight">${escapeHtml(m.name)}</h2>
               <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
@@ -1358,6 +1362,7 @@
         if (mode === 'edit') {
           const m = getById(targetId);
           if (!m) return;
+          draftPhoto = m.photo || '';
           modalTitle.textContent = 'Edit Anggota Keluarga';
           relationContextBadge.classList.add('hidden');
           document.getElementById('formName').value = m.name || '';
@@ -1369,6 +1374,7 @@
           document.getElementById('formBio').value = m.bio || '';
           if (orderInput) orderInput.value = m.childOrder || '';
         } else {
+          draftPhoto = '';
           if (orderInput) orderInput.value = '';
           const rel = targetId ? getById(targetId) : null;
           if (relationType === 'child' && rel) {
@@ -1389,6 +1395,12 @@
             relationContextBadge.classList.add('hidden');
           }
         }
+
+        window.PhotoManager?.mountModalPhotoField(
+          memberForm,
+          () => draftPhoto,
+          (val) => { draftPhoto = val; }
+        );
 
         memberModal.classList.remove('hidden');
         setTimeout(() => document.getElementById('formName').focus(), 80);
@@ -1415,6 +1427,7 @@
           birthPlace: document.getElementById('formBirthPlace').value.trim(),
           bio: document.getElementById('formBio').value.trim(),
           childOrder: rawOrder,
+          photo: draftPhoto,
         };
 
         if (mode === 'edit') {
@@ -1504,9 +1517,10 @@
         } else {
           searchDropdown.innerHTML = matches.map(m => `
             <button data-search-id="${m.id}" class="w-full text-left px-3.5 py-2.5 hover:bg-cream-100 flex items-center gap-2.5 transition">
-              <span class="w-7 h-7 rounded-full ${m.gender === 'M' ? 'bg-sage-500' : 'bg-terracotta-500'} text-white text-[10px] font-bold flex items-center justify-center shrink-0">
-                ${getInitials(m.name)}
-              </span>
+              ${m.photo
+                ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-7 h-7 rounded-full object-cover shrink-0" />`
+                : `<span class="w-7 h-7 rounded-full ${m.gender === 'M' ? 'bg-sage-500' : 'bg-terracotta-500'} text-white text-[10px] font-bold flex items-center justify-center shrink-0">${getInitials(m.name)}</span>`
+              }
               <div class="min-w-0">
                 <div class="text-xs font-semibold text-charcoal-900 truncate">${escapeHtml(m.name)}</div>
                 <div class="text-[11px] text-charcoal-700/60 truncate">${escapeHtml(m.label || '')} ${m.birthPlace ? `• ${escapeHtml(m.birthPlace)}` : ''}</div>
