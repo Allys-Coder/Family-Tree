@@ -1,6 +1,6 @@
 window.PhotoManager = (() => {
-  const MAX_SIZE = 400;
-  const QUALITY = 0.8;
+  const MAX_SIZE = 1600;
+  const QUALITY = 0.92;
 
   function compressImage(file) {
     return new Promise((resolve, reject) => {
@@ -103,7 +103,7 @@ window.PhotoManager = (() => {
         'align-items:center;justify-content:center;padding:24px;cursor:zoom-out;';
       overlay.innerHTML = `
         <button type="button" id="plClose" aria-label="Tutup" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:9999px;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;line-height:1;cursor:pointer;">&times;</button>
-        <img id="plImg" alt="" style="max-width:90vw;max-height:80vh;border-radius:16px;object-fit:contain;box-shadow:0 20px 50px rgba(0,0,0,0.45);background:#fff;cursor:default;" />
+        <img id="plImg" alt="" style="width:min(520px,85vw);max-width:90vw;max-height:80vh;border-radius:16px;object-fit:contain;box-shadow:0 20px 50px rgba(0,0,0,0.45);background:#fff;cursor:default;" />
         <div id="plCaption" style="margin-top:12px;color:#FAF8F5;font-size:14px;font-weight:500;"></div>
       `;
       document.body.appendChild(overlay);
