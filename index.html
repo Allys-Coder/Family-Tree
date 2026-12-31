@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
-<script src="photo-manager.js"></script>
+  <script src="photo-manager.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -367,6 +367,8 @@
     <span id="toastText"></span>
   </div>
 
+  <!-- Supabase Sync Module -->
+  <script src="supabase-sync.js"></script>
   <!-- Standalone Child Order Module (upload child-order.js in your branch) -->
   <script src="child-order.js"></script>
 
@@ -654,7 +656,15 @@
         confirmModal.classList.remove('hidden');
       };
 
-      // ==================== STORAGE ====================
+      // ==================== STORAGE & SUPABASE SYNC ====================
+      const writeLocalOnly = (list) => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+        } catch (e) {
+          console.warn('Gagal menyimpan ke localStorage:', e);
+        }
+      };
+
       const loadData = () => {
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
@@ -670,15 +680,34 @@
           console.warn('Gagal membaca localStorage:', e);
         }
         members = JSON.parse(JSON.stringify(SAMPLE_DATA));
-        saveData();
+        writeLocalOnly(members);
         window.ChildOrder?.ensureModalControls(memberForm);
       };
 
-      const saveData = () => {
+      const saveData = (options = {}) => {
+        const { syncCloud = true } = options;
+        writeLocalOnly(members);
+        if (syncCloud && window.FamilyCloud?.isConfigured()) {
+          window.FamilyCloud.upsertMembers(members).catch((err) => {
+            console.error('Supabase sync error:', err);
+            showToast('Gagal sinkron ke cloud');
+          });
+        }
+      };
+
+      const syncFromCloud = async () => {
+        if (!window.FamilyCloud?.isConfigured()) return;
         try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(members));
-        } catch (e) {
-          console.warn('Gagal menyimpan ke localStorage:', e);
+          const cloudMembers = await window.FamilyCloud.fetchMembers();
+          if (Array.isArray(cloudMembers) && cloudMembers.length > 0) {
+            members = cloudMembers;
+            writeLocalOnly(members);
+            renderTree();
+            if (currentView === 'directory') renderDirectory();
+            resetView();
+          }
+        } catch (err) {
+          console.error('Supabase load error:', err);
         }
       };
 
@@ -1411,11 +1440,24 @@
       document.getElementById('btnCancelModal').addEventListener('click', closeMemberModal);
       document.getElementById('memberModalBackdrop').addEventListener('click', closeMemberModal);
 
-      memberForm.addEventListener('submit', (e) => {
+      memberForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const mode = document.getElementById('formMode').value;
         const name = document.getElementById('formName').value.trim();
         if (!name) return;
+
+        const memberId = mode === 'edit' ? document.getElementById('formMemberId').value : genId();
+        let photoToSave = draftPhoto;
+
+        if (photoToSave && photoToSave.startsWith('data:') && window.FamilyCloud?.isConfigured()) {
+          try {
+            showToast('Mengupload foto ke cloud...');
+            photoToSave = await window.FamilyCloud.uploadPhotoDataUrl(memberId, photoToSave);
+          } catch (err) {
+            console.error('Photo upload error:', err);
+            showToast('Gagal upload foto ke cloud, simpan lokal dulu');
+          }
+        }
 
         const rawOrder = document.getElementById('formChildOrder')?.value?.trim() || '';
         const payload = {
@@ -1427,35 +1469,33 @@
           birthPlace: document.getElementById('formBirthPlace').value.trim(),
           bio: document.getElementById('formBio').value.trim(),
           childOrder: rawOrder,
-          photo: draftPhoto,
+          photo: photoToSave,
         };
 
         if (mode === 'edit') {
-          const id = document.getElementById('formMemberId').value;
-          const m = getById(id);
+          const m = getById(memberId);
           if (m) {
             Object.assign(m, payload);
             saveData();
             renderTree();
             if (currentView === 'directory') renderDirectory();
-            openDrawer(id);
+            openDrawer(memberId);
             showToast(`Profil ${m.name} diperbarui.`);
           }
         } else {
           const relType = document.getElementById('formRelationType').value;
           const relId = document.getElementById('formRelatedToId').value;
-          const newId = genId();
-          const newMember = { id: newId, ...payload, spouseId: '', parentIds: [] };
+          const newMember = { id: memberId, ...payload, spouseId: '', parentIds: [] };
           const rel = relId ? getById(relId) : null;
 
           if (relType === 'child' && rel) {
             newMember.parentIds = rel.spouseId ? [rel.id, rel.spouseId] : [rel.id];
           } else if (relType === 'spouse' && rel) {
             newMember.spouseId = rel.id;
-            rel.spouseId = newId;
+            rel.spouseId = memberId;
             members.forEach(m => {
-              if (m.parentIds && m.parentIds.includes(rel.id) && !m.parentIds.includes(newId)) {
-                m.parentIds.push(newId);
+              if (m.parentIds && m.parentIds.includes(rel.id) && !m.parentIds.includes(memberId)) {
+                m.parentIds.push(memberId);
               }
             });
           } else if (relType === 'parent' && rel) {
@@ -1463,19 +1503,19 @@
             if (existingParentId) {
               const ep = getById(existingParentId);
               if (ep && !ep.spouseId) {
-                ep.spouseId = newId;
+                ep.spouseId = memberId;
                 newMember.spouseId = ep.id;
               }
             }
-            rel.parentIds = [...(rel.parentIds || []), newId];
+            rel.parentIds = [...(rel.parentIds || []), memberId];
           }
 
           members.push(newMember);
           saveData();
           renderTree();
           if (currentView === 'directory') renderDirectory();
-          openDrawer(newId);
-          if (currentView === 'tree') centerOnMember(newId, true);
+          openDrawer(memberId);
+          if (currentView === 'tree') centerOnMember(memberId, true);
           showToast(`${newMember.name} berhasil ditambahkan.`);
         }
 
@@ -1647,6 +1687,7 @@
       loadData();
       renderTree();
       resetView();
+      syncFromCloud();
       window.addEventListener('resize', () => {
         if (currentView === 'tree') resetView();
       });
