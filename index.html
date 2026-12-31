@@ -338,6 +338,45 @@
           </div>
         </div>
 
+        <!-- Hubungan & Posisi di Silsilah -->
+        <div class="bg-sage-50/60 border border-sage-100 rounded-2xl p-3.5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h4 class="text-xs font-semibold text-sage-700 uppercase tracking-wider">Hubungan & Posisi di Silsilah</h4>
+            <span class="text-[10px] text-sage-600/80 font-medium">Opsional</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-charcoal-800 mb-1">Generasi</label>
+              <select id="formManualGen" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/30 focus:border-sage-500">
+                <option value="">Otomatis</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-charcoal-800 mb-1">Urutan Anak (No.)</label>
+              <input type="number" id="formChildOrder" min="1" max="99" placeholder="Contoh: 1, 2, 3" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/30 focus:border-sage-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-charcoal-800 mb-1">Jenis Relasi Cepat</label>
+            <select id="formRelTypeSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/30 focus:border-sage-500">
+              <option value="">Anggota Baru / Root (tanpa relasi)</option>
+              <option value="child">Anak dari...</option>
+              <option value="spouse">Pasangan dari...</option>
+              <option value="parent">Orang Tua dari...</option>
+            </select>
+          </div>
+
+          <div id="formRelTargetWrap" class="hidden space-y-1.5">
+            <label id="formRelTargetLabel" class="block text-xs font-semibold text-charcoal-800">Pilih Anggota Terkait</label>
+            <select id="formRelTargetSelect" class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-cream-300 bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/30 focus:border-sage-500">
+              <option value="">-- Pilih anggota --</option>
+            </select>
+            <p id="formRelAutoSpouseNote" class="hidden text-[11px] text-sage-700 bg-white/80 border border-sage-100 rounded-lg px-2.5 py-1.5 leading-snug"></p>
+          </div>
+        </div>
+
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-charcoal-800 mb-1">Tahun Lahir</label>
@@ -614,6 +653,13 @@
       const memberForm = document.getElementById('memberForm');
       const modalTitle = document.getElementById('modalTitle');
       const relationContextBadge = document.getElementById('relationContextBadge');
+      const formManualGen = document.getElementById('formManualGen');
+      const formChildOrder = document.getElementById('formChildOrder');
+      const formRelTypeSelect = document.getElementById('formRelTypeSelect');
+      const formRelTargetWrap = document.getElementById('formRelTargetWrap');
+      const formRelTargetLabel = document.getElementById('formRelTargetLabel');
+      const formRelTargetSelect = document.getElementById('formRelTargetSelect');
+      const formRelAutoSpouseNote = document.getElementById('formRelAutoSpouseNote');
       const formPhotoInput = document.getElementById('formPhotoInput');
       const formPhotoPreview = document.getElementById('formPhotoPreview');
       const btnPickFormPhoto = document.getElementById('btnPickFormPhoto');
@@ -1458,6 +1504,86 @@
       drawerBackdrop.addEventListener('click', closeDrawer);
 
       // ==================== CRUD OPERATIONS ====================
+      const getMaxExistingGen = () => {
+        let maxG = 0;
+        positions.forEach(p => { if (p.gen > maxG) maxG = p.gen; });
+        return Math.max(maxG, 0);
+      };
+
+      const populateGenDropdown = (selectedVal = '') => {
+        const maxG = getMaxExistingGen();
+        const totalOpts = maxG + 2; // existing gens + 1 extra new generation
+        let html = `<option value="">Otomatis (mengikuti orang tua/pasangan)</option>`;
+        for (let g = 0; g < totalOpts; g++) {
+          html += `<option value="${g}">Generasi ${g + 1}</option>`;
+        }
+        formManualGen.innerHTML = html;
+        formManualGen.value = selectedVal === null || selectedVal === undefined ? '' : String(selectedVal);
+      };
+
+      const populateRelTargetOptions = (excludeId = '', preselectId = '') => {
+        const sorted = [...members]
+          .filter(m => m.id !== excludeId)
+          .sort((a, b) => {
+            const ga = positions.has(a.id) ? positions.get(a.id).gen : 0;
+            const gb = positions.has(b.id) ? positions.get(b.id).gen : 0;
+            if (ga !== gb) return ga - gb;
+            const oa = parseInt(a.childOrder, 10) || 9999;
+            const ob = parseInt(b.childOrder, 10) || 9999;
+            if (oa !== ob) return oa - ob;
+            return (a.name || '').localeCompare(b.name || '');
+          });
+
+        let html = `<option value="">-- Pilih anggota --</option>`;
+        sorted.forEach(m => {
+          const g = positions.has(m.id) ? positions.get(m.id).gen + 1 : 1;
+          html += `<option value="${m.id}">${escapeHtml(m.name)} (Gen ${g})</option>`;
+        });
+        formRelTargetSelect.innerHTML = html;
+        formRelTargetSelect.value = preselectId || '';
+      };
+
+      const syncRelTargetUI = () => {
+        const relType = formRelTypeSelect.value;
+        const targetId = formRelTargetSelect.value;
+        const target = targetId ? getById(targetId) : null;
+
+        if (!relType) {
+          formRelTargetWrap.classList.add('hidden');
+          formRelAutoSpouseNote.classList.add('hidden');
+          return;
+        }
+
+        formRelTargetWrap.classList.remove('hidden');
+        if (relType === 'child') {
+          formRelTargetLabel.textContent = 'Anak dari';
+          if (target && target.spouseId) {
+            const sp = getById(target.spouseId);
+            if (sp) {
+              formRelAutoSpouseNote.textContent = `Otomatis juga menjadi anak dari pasangan: ${sp.name}`;
+              formRelAutoSpouseNote.classList.remove('hidden');
+            } else {
+              formRelAutoSpouseNote.classList.add('hidden');
+            }
+          } else {
+            formRelAutoSpouseNote.classList.add('hidden');
+          }
+        } else if (relType === 'spouse') {
+          formRelTargetLabel.textContent = 'Pasangan dari';
+          formRelAutoSpouseNote.classList.add('hidden');
+        } else if (relType === 'parent') {
+          formRelTargetLabel.textContent = 'Orang Tua dari';
+          formRelAutoSpouseNote.classList.add('hidden');
+        }
+      };
+
+      formRelTypeSelect.addEventListener('change', () => {
+        syncRelTargetUI();
+      });
+      formRelTargetSelect.addEventListener('change', () => {
+        syncRelTargetUI();
+      });
+
       const openMemberModal = (mode, targetId = '', relationType = '') => {
         memberForm.reset();
         document.getElementById('formMode').value = mode;
@@ -1478,26 +1604,54 @@
           document.getElementById('formDeathYear').value = m.deathYear || '';
           document.getElementById('formBirthPlace').value = m.birthPlace || '';
           document.getElementById('formBio').value = m.bio || '';
+          formChildOrder.value = m.childOrder || '';
+
+          populateGenDropdown(m.manualGen !== undefined && m.manualGen !== '' ? m.manualGen : '');
+          const firstParentId = (m.parentIds && m.parentIds.length > 0) ? m.parentIds[0] : '';
+          if (firstParentId) {
+            formRelTypeSelect.value = 'child';
+            populateRelTargetOptions(m.id, firstParentId);
+          } else if (m.spouseId) {
+            formRelTypeSelect.value = 'spouse';
+            populateRelTargetOptions(m.id, m.spouseId);
+          } else {
+            formRelTypeSelect.value = '';
+            populateRelTargetOptions(m.id, '');
+          }
+          syncRelTargetUI();
         } else {
           const rel = targetId ? getById(targetId) : null;
           formPhotoData = '';
+          formChildOrder.value = '';
+          populateGenDropdown('');
+          populateRelTargetOptions('', rel ? rel.id : '');
+
           if (relationType === 'child' && rel) {
             modalTitle.textContent = 'Tambah Anak';
             relationContextBadge.textContent = `Anak dari ${rel.name}${rel.spouseId && getById(rel.spouseId) ? ' & ' + getById(rel.spouseId).name : ''}`;
             relationContextBadge.classList.remove('hidden');
+            formRelTypeSelect.value = 'child';
+            formRelTargetSelect.value = rel.id;
           } else if (relationType === 'spouse' && rel) {
             modalTitle.textContent = 'Tambah Pasangan';
             relationContextBadge.textContent = `Pasangan dari ${rel.name}`;
             relationContextBadge.classList.remove('hidden');
             document.getElementById('formGender').value = rel.gender === 'M' ? 'F' : 'M';
+            formRelTypeSelect.value = 'spouse';
+            formRelTargetSelect.value = rel.id;
           } else if (relationType === 'parent' && rel) {
             modalTitle.textContent = 'Tambah Orang Tua';
             relationContextBadge.textContent = `Orang tua dari ${rel.name}`;
             relationContextBadge.classList.remove('hidden');
+            formRelTypeSelect.value = 'parent';
+            formRelTargetSelect.value = rel.id;
           } else {
             modalTitle.textContent = 'Tambah Anggota Baru';
             relationContextBadge.classList.add('hidden');
+            formRelTypeSelect.value = '';
+            formRelTargetSelect.value = '';
           }
+          syncRelTargetUI();
         }
 
         updateFormPhotoPreview();
@@ -1559,11 +1713,18 @@
         const name = document.getElementById('formName').value.trim();
         if (!name) return;
 
+        const relType = formRelTypeSelect.value || '';
+        const relId = formRelTargetSelect.value || '';
+        const manualGenVal = formManualGen.value;
+        const childOrderVal = formChildOrder.value.trim();
+
         const payload = {
           name,
           gender: document.getElementById('formGender').value,
           photo: formPhotoData || '',
           label: document.getElementById('formLabel').value.trim(),
+          childOrder: childOrderVal ? parseInt(childOrderVal, 10) : '',
+          manualGen: manualGenVal === '' ? '' : parseInt(manualGenVal, 10),
           birthYear: document.getElementById('formBirthYear').value.trim(),
           deathYear: document.getElementById('formDeathYear').value.trim(),
           birthPlace: document.getElementById('formBirthPlace').value.trim(),
@@ -1575,6 +1736,45 @@
           const m = getById(id);
           if (m) {
             Object.assign(m, payload);
+
+            // Cleanly update relationship if changed in Edit mode
+            if (relType === 'child' && relId && relId !== id) {
+              const parent = getById(relId);
+              if (parent) {
+                m.parentIds = parent.spouseId ? [parent.id, parent.spouseId] : [parent.id];
+              }
+            } else if (relType === 'spouse' && relId && relId !== id) {
+              const newSpouse = getById(relId);
+              if (newSpouse) {
+                // Detach previous spouse link on both sides if changed
+                if (m.spouseId && m.spouseId !== newSpouse.id) {
+                  const oldSp = getById(m.spouseId);
+                  if (oldSp && oldSp.spouseId === m.id) oldSp.spouseId = '';
+                }
+                if (newSpouse.spouseId && newSpouse.spouseId !== m.id) {
+                  const otherSp = getById(newSpouse.spouseId);
+                  if (otherSp && otherSp.spouseId === newSpouse.id) otherSp.spouseId = '';
+                }
+                m.spouseId = newSpouse.id;
+                newSpouse.spouseId = m.id;
+              }
+            } else if (relType === 'parent' && relId && relId !== id) {
+              const child = getById(relId);
+              if (child) {
+                child.parentIds = Array.isArray(child.parentIds) ? child.parentIds : [];
+                if (!child.parentIds.includes(m.id)) {
+                  if (child.parentIds.length === 1) {
+                    const ep = getById(child.parentIds[0]);
+                    if (ep && !ep.spouseId && !m.spouseId) {
+                      ep.spouseId = m.id;
+                      m.spouseId = ep.id;
+                    }
+                  }
+                  child.parentIds.push(m.id);
+                }
+              }
+            }
+
             saveData();
             renderTree();
             if (currentView === 'directory') renderDirectory();
@@ -1582,8 +1782,6 @@
             showToast(`Profil ${m.name} diperbarui.`);
           }
         } else {
-          const relType = document.getElementById('formRelationType').value;
-          const relId = document.getElementById('formRelatedToId').value;
           const newId = genId();
           const newMember = { id: newId, ...payload, spouseId: '', parentIds: [] };
           const rel = relId ? getById(relId) : null;
