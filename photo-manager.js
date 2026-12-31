@@ -90,6 +90,45 @@ window.PhotoManager = (() => {
 
     renderBox();
   }
+// Lightbox preview when clicking any member photo
+  function openLightbox(src, alt) {
+    if (!src) return;
+    let overlay = document.getElementById('photoLightbox');
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'photoLightbox';
+      overlay.style.cssText =
+        'position:fixed;inset:0;z-index:9999;background:rgba(44,48,46,0.85);' +
+        'backdrop-filter:blur(4px);display:flex;flex-direction:column;' +
+        'align-items:center;justify-content:center;padding:24px;cursor:zoom-out;';
+      overlay.innerHTML = `
+        <button type="button" id="plClose" aria-label="Tutup" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:9999px;border:none;background:rgba(255,255,255,0.18);color:#fff;font-size:22px;line-height:1;cursor:pointer;">&times;</button>
+        <img id="plImg" alt="" style="max-width:90vw;max-height:80vh;border-radius:16px;object-fit:contain;box-shadow:0 20px 50px rgba(0,0,0,0.45);background:#fff;cursor:default;" />
+        <div id="plCaption" style="margin-top:12px;color:#FAF8F5;font-size:14px;font-weight:500;"></div>
+      `;
+      document.body.appendChild(overlay);
 
+      const close = () => { overlay.style.display = 'none'; };
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay || e.target.id === 'plClose') close();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && overlay.style.display !== 'none') close();
+      });
+    }
+
+    overlay.querySelector('#plImg').src = src;
+    overlay.querySelector('#plImg').alt = alt || '';
+    overlay.querySelector('#plCaption').textContent = alt || '';
+    overlay.style.display = 'flex';
+  }
+
+  // Auto-bind clicks on member photos (Drawer, Tree cards, Directory)
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('#drawerBody img, #treeNodes img, #directoryContent img');
+    if (!img) return;
+    e.stopPropagation(); // keeps Tree/Directory card click from firing
+    openLightbox(img.src, img.alt);
+  }, true);
   return { compressImage, pickAndCompress, mountModalPhotoField };
 })();
