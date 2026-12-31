@@ -6,7 +6,6 @@ window.FamilyCloud = (() => {
 
   const headers = {
     apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
     'Content-Type': 'application/json',
   };
 
@@ -56,7 +55,6 @@ window.FamilyCloud = (() => {
       method: 'POST',
       headers: {
         apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
         'Content-Type': blob.type || 'image/jpeg',
         'x-upsert': 'true',
       },
