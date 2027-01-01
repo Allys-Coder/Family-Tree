@@ -187,6 +187,10 @@
             <svg class="w-4 h-4 text-sage-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
             Import JSON
           </button>
+          <button id="btnResetLocalPreview" class="hidden w-full text-left px-3.5 py-2 hover:bg-cream-100 flex items-center gap-2.5 text-terracotta-600 border-t border-cream-200 mt-1 pt-2">
+            <svg class="w-4 h-4 text-terracotta-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            Reset ke Data Booklet
+          </button>
         </div>
       </div>
       <!-- Hidden file input for JSON import -->
@@ -199,16 +203,47 @@
 
     <!-- 1. INTERACTIVE TREE CANVAS VIEW -->
     <div id="treeViewContainer" class="absolute inset-0 canvas-bg grab overflow-hidden select-none">
+      <!-- Top Canvas Controls: Branch Quick-Filter Pills + Orientation Toggle -->
+      <div id="treeTopBar" class="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center gap-2 pointer-events-none">
+        <!-- Branch Quick-Filter Pills (top-left, scrollable) -->
+        <div id="branchFilterBar" class="hidden flex-1 min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pointer-events-auto py-0.5"></div>
+
+        <!-- Orientation Toggle Pill (top-right, never overlaps branchFilterBar) -->
+        <div id="orientationToggle" class="canvas-ui-control pointer-events-auto ml-auto shrink-0 flex items-center bg-white/95 backdrop-blur-sm p-1 rounded-xl border border-cream-300 shadow-card" role="group" aria-label="Orientasi Pohon Silsilah">
+          <button type="button" id="btnOrientVertical" title="Orientasi Vertikal (Atas ke Bawah)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-sage-500 text-white shadow-xs">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="3" width="6" height="4" rx="1" />
+              <rect x="3" y="17" width="6" height="4" rx="1" />
+              <rect x="15" y="17" width="6" height="4" rx="1" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 7v5m-6 5v-5h12v5" />
+            </svg>
+            <span class="hidden sm:inline">Atas–Bawah</span>
+          </button>
+          <button type="button" id="btnOrientHorizontal" title="Orientasi Horizontal (Kiri ke Kanan)" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap text-charcoal-700 hover:text-charcoal-900 hover:bg-cream-100">
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="3" y="9" width="4" height="6" rx="1" />
+              <rect x="17" y="3" width="4" height="6" rx="1" />
+              <rect x="17" y="15" width="4" height="6" rx="1" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7 12h5m5-6h-5v12h5" />
+            </svg>
+            <span class="hidden sm:inline">Kiri–Kanan</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Screen-Pinned Generation Labels Overlay -->
+      <div id="genLabelsOverlay" class="pointer-events-none absolute inset-0 z-10 overflow-hidden"></div>
+
       <!-- Transformed Stage -->
       <div id="canvasStage" class="absolute top-0 left-0 origin-top-left will-change-transform">
-        <!-- SVG Connectors Layer -->
+        <!-- SVG Connectors & Generation Dividers Layer -->
         <svg id="treeSvg" class="absolute top-0 left-0 pointer-events-none overflow-visible"></svg>
         <!-- HTML Node Cards Layer -->
         <div id="treeNodes" class="relative"></div>
       </div>
 
       <!-- Floating Zoom & Pan Controls -->
-      <div class="absolute bottom-5 right-5 z-20 flex flex-col gap-1.5 bg-white/95 backdrop-blur-sm border border-cream-300 rounded-2xl p-1.5 shadow-card">
+      <div class="canvas-ui-control absolute bottom-5 right-5 z-20 flex flex-col gap-1.5 bg-white/95 backdrop-blur-sm border border-cream-300 rounded-2xl p-1.5 shadow-card">
         <button id="btnZoomIn" class="w-9 h-9 rounded-xl flex items-center justify-center text-charcoal-800 hover:bg-cream-100 active:scale-95 transition" title="Perbesar (Zoom In)">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
         </button>
@@ -217,7 +252,10 @@
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4"/></svg>
         </button>
         <div class="h-px bg-cream-200 mx-1.5 my-0.5"></div>
-        <button id="btnResetView" class="w-9 h-9 rounded-xl flex items-center justify-center text-sage-600 hover:bg-sage-50 active:scale-95 transition" title="Pusatkan Pohon (Reset View)">
+        <button id="btnResetView" class="w-9 h-9 rounded-xl flex items-center justify-center text-sage-600 hover:bg-sage-50 active:scale-95 transition" title="Fokus Puncak Pohon (Reset View)">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v4m0 8v4m8-8h-4M8 12H4m8 0a2 2 0 100-4 2 2 0 000 4z"/></svg>
+        </button>
+        <button id="btnFitAll" class="w-9 h-9 rounded-xl flex items-center justify-center text-charcoal-700 hover:bg-cream-100 active:scale-95 transition" title="Lihat Seluruh Pohon (Fit All)">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
         </button>
       </div>
@@ -227,6 +265,7 @@
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-sage-500"></span> Laki-laki</span>
         <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-terracotta-500"></span> Perempuan</span>
         <span class="flex items-center gap-1.5"><svg class="w-3 h-3 text-terracotta-500" fill="currentColor" viewBox="0 0 20 20"><path d="M3.172 5.172a4 4 0 015.656 0L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657l-6.828-6.829a4 4 0 010-5.656z"/></svg> Pasangan</span>
+        <span class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded bg-cream-200 text-charcoal-700 text-[9px] font-semibold leading-none">Alm.</span> Wafat</span>
       </div>
     </div>
 
@@ -238,7 +277,10 @@
             <h2 class="font-serif text-2xl font-semibold text-charcoal-900">Direktori Anggota Keluarga</h2>
             <p class="text-sm text-charcoal-700/75 mt-0.5">Daftar lengkap seluruh anggota yang dikelompokkan berdasarkan generasi.</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="directoryFilterBranch" class="text-xs sm:text-sm bg-white border border-cream-300 rounded-xl px-3 py-2 text-charcoal-800 focus:outline-none focus:ring-2 focus:ring-sage-500/30">
+              <option value="all">Semua Cabang</option>
+            </select>
             <select id="directoryFilterGen" class="text-xs sm:text-sm bg-white border border-cream-300 rounded-xl px-3 py-2 text-charcoal-800 focus:outline-none focus:ring-2 focus:ring-sage-500/30">
               <option value="all">Semua Generasi</option>
             </select>
@@ -270,10 +312,11 @@
 
   <!-- ==================== FOOTER / STATUS BAR ==================== -->
   <footer class="z-20 bg-white border-t border-cream-300 px-4 sm:px-5 py-1.5 flex items-center justify-between text-[11px] sm:text-xs text-charcoal-700/80 shrink-0">
-    <div class="flex items-center gap-3 sm:gap-4">
+    <div class="flex items-center gap-2.5 sm:gap-3.5">
       <span id="statusMembers" class="font-medium text-charcoal-800">0 Anggota</span>
       <span class="text-cream-300">|</span>
       <span id="statusGenerations">0 Generasi</span>
+      <span id="localPreviewBadge" class="hidden px-2 py-0.5 rounded-md bg-sage-100 text-sage-700 border border-sage-500/20 font-semibold text-[10px]">Preview Lokal • Supabase Aman</span>
     </div>
     <div class="hidden sm:flex items-center gap-2 text-charcoal-700/60">
       <span>Geser untuk pan</span>
@@ -319,10 +362,15 @@
             </select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-charcoal-800 mb-1">Panggilan / Peran</label>
-            <input type="text" id="formLabel" placeholder="Contoh: Kakek, Ibu" class="w-full px-3 py-2 text-sm rounded-xl border border-cream-300 bg-cream-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/30 focus:border-sage-500" />
+            <label class="block text-xs font-semibold text-charcoal-800 mb-1">Panggilan</label>
+            <input type="text" id="formLabel" placeholder="Contoh: Chopy, Nunuk" class="w-full px-3 py-2 text-sm rounded-xl border border-cream-300 bg-cream-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sage-500/30 focus:border-sage-500" />
           </div>
         </div>
+
+        <label class="flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-cream-50 border border-cream-200 cursor-pointer select-none">
+          <input type="checkbox" id="formIsDeceased" class="w-4 h-4 rounded text-sage-600 focus:ring-sage-500 border-cream-300" />
+          <span class="text-xs font-medium text-charcoal-800">Status Wafat (Almarhum / Almarhumah)</span>
+        </label>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -373,6 +421,12 @@
     <span id="toastText"></span>
   </div>
 
+  <!-- Local Booklet Dataset (loaded only on localhost preview; production reads directly from Supabase) -->
+  <script>
+    if (['localhost', '127.0.0.1', ''].includes(window.location.hostname)) {
+      document.write('<scr' + 'ipt src="booklet-data.js"><\/scr' + 'ipt>');
+    }
+  </script>
   <!-- Supabase Sync Module -->
   <script src="supabase-sync.js"></script>
   <!-- Standalone Child Order Module (upload child-order.js in your branch) -->
@@ -387,14 +441,31 @@
       const SPOUSE_GAP = 40;
       const SIBLING_GAP = 44;
       const LEVEL_GAP = 148;
+      const SPOUSE_GAP_V = 28;
+      const SIBLING_GAP_H = 30;
+      const LEVEL_GAP_H = 128;
       const CANVAS_PAD = 120;
 
-      // App State (Supabase is the single source of truth — no localStorage)
+      // App State
+      const LOCAL_PREVIEW_STORAGE_KEY = 'tedjapamerat_preview_members_v2';
+      const ORIENTATION_STORAGE_KEY = 'tedjapamerat_tree_orientation_v1';
+      const IS_LOCAL_PREVIEW = ['localhost', '127.0.0.1', ''].includes(window.location.hostname) &&
+        Array.isArray(window.BOOKLET_FAMILY_DATA) && window.BOOKLET_FAMILY_DATA.length > 0;
+
       let members = [];
+      let activeBranchId = 'all';
       let selectedMemberId = null;
       let draftPhoto = '';
       let currentView = 'tree'; // 'tree' | 'directory'
+      let treeOrientation = 'vertical'; // 'vertical' | 'horizontal'
+      try {
+        const savedOrient = localStorage.getItem(ORIENTATION_STORAGE_KEY);
+        if (savedOrient === 'horizontal' || savedOrient === 'vertical') {
+          treeOrientation = savedOrient;
+        }
+      } catch (_) {}
       let positions = new Map(); // id -> { x, y, gen }
+      let activeGenerations = []; // [{ gen, count }]
       let canvasSize = { width: 1400, height: 800 };
 
       // Pan & Zoom State (plus Pinch-to-Zoom)
@@ -411,6 +482,9 @@
       const canvasStage = document.getElementById('canvasStage');
       const treeSvg = document.getElementById('treeSvg');
       const treeNodes = document.getElementById('treeNodes');
+      const genLabelsOverlay = document.getElementById('genLabelsOverlay');
+      const btnOrientVertical = document.getElementById('btnOrientVertical');
+      const btnOrientHorizontal = document.getElementById('btnOrientHorizontal');
       const zoomLevelLabel = document.getElementById('zoomLevelLabel');
       const searchInput = document.getElementById('searchInput');
       const clearSearchBtn = document.getElementById('clearSearchBtn');
@@ -422,6 +496,8 @@
       const statusGenerations = document.getElementById('statusGenerations');
       const directoryContent = document.getElementById('directoryContent');
       const directoryFilterGen = document.getElementById('directoryFilterGen');
+      const directoryFilterBranch = document.getElementById('directoryFilterBranch');
+      const branchFilterBar = document.getElementById('branchFilterBar');
 
       // Modal Elements
       const memberModal = document.getElementById('memberModal');
@@ -465,6 +541,111 @@
         return `Wafat ${m.deathYear}`;
       };
 
+      const isMemberDeceased = (m) => Boolean(m && (m.isDeceased || m.deathYear));
+
+      const getTopBranches = () => {
+        const roots = members.filter(m => {
+          const hasParent = m.parentIds && m.parentIds.some(pid => getById(pid));
+          if (hasParent) return false;
+          if (m.spouseId) {
+            const sp = getById(m.spouseId);
+            if (sp && sp.parentIds && sp.parentIds.some(pid => getById(pid))) return false;
+          }
+          return true;
+        });
+        if (roots.length === 0) return { root: null, branches: [] };
+        const mainRoot = roots[0];
+        const branches = getChildrenOf(mainRoot.id);
+        return { root: mainRoot, branches };
+      };
+
+      const getVisibleMembers = () => {
+        if (activeBranchId === 'all') return members;
+        const branchHead = getById(activeBranchId);
+        if (!branchHead) return members;
+
+        const includeIds = new Set();
+        const { root } = getTopBranches();
+        if (root) {
+          includeIds.add(root.id);
+          if (root.spouseId) includeIds.add(root.spouseId);
+        }
+
+        const collectSubtree = (personId) => {
+          if (!personId || includeIds.has(personId)) return;
+          const p = getById(personId);
+          if (!p) return;
+          includeIds.add(p.id);
+          if (p.spouseId) includeIds.add(p.spouseId);
+          members.forEach(c => {
+            if (Array.isArray(c.parentIds) && (c.parentIds.includes(p.id) || (p.spouseId && c.parentIds.includes(p.spouseId)))) {
+              collectSubtree(c.id);
+            }
+          });
+        };
+        collectSubtree(branchHead.id);
+        return members.filter(m => includeIds.has(m.id));
+      };
+
+      const setActiveBranch = (branchId) => {
+        activeBranchId = branchId || 'all';
+        if (directoryFilterBranch && directoryFilterBranch.value !== activeBranchId) {
+          directoryFilterBranch.value = activeBranchId;
+        }
+        renderTree();
+        renderBranchFilters();
+        if (currentView === 'directory') renderDirectory();
+        else resetView();
+      };
+
+      const renderBranchFilters = () => {
+        const { branches } = getTopBranches();
+        if (!branches || branches.length < 2) {
+          branchFilterBar?.classList.add('hidden');
+          return;
+        }
+        branchFilterBar?.classList.remove('hidden');
+
+        const countForBranch = (bId) => {
+          const prev = activeBranchId;
+          activeBranchId = bId;
+          const n = getVisibleMembers().length;
+          activeBranchId = prev;
+          return n;
+        };
+
+        const items = [
+          { id: 'all', text: `Semua Cabang (${members.length})` },
+          ...branches.map((b, idx) => ({
+            id: b.id,
+            text: `${b.childOrder || (idx + 1)}. ${b.name} (${countForBranch(b.id) - 1})`
+          }))
+        ];
+
+        if (branchFilterBar) {
+          branchFilterBar.innerHTML = items.map(it => {
+            const active = activeBranchId === it.id;
+            const cls = active
+              ? 'bg-sage-500 text-white border-sage-600 shadow-sm'
+              : 'bg-white/95 hover:bg-cream-100 text-charcoal-800 border-cream-300 shadow-xs';
+            return `<button type="button" data-branch-id="${it.id}" class="px-3 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition backdrop-blur-sm ${cls}">${escapeHtml(it.text)}</button>`;
+          }).join('');
+          branchFilterBar.querySelectorAll('[data-branch-id]').forEach(btn => {
+            btn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              setActiveBranch(btn.dataset.branchId);
+            });
+          });
+        }
+
+        if (directoryFilterBranch) {
+          directoryFilterBranch.innerHTML = items.map(it =>
+            `<option value="${it.id}">${escapeHtml(it.text)}</option>`
+          ).join('');
+          directoryFilterBranch.value = activeBranchId;
+        }
+      };
+
       const getChildrenOf = (parentId) => {
         const list = members.filter(m => Array.isArray(m.parentIds) && m.parentIds.includes(parentId));
         return sortMembersList(list);
@@ -489,9 +670,69 @@
         confirmModal.classList.remove('hidden');
       };
 
-      // ==================== SUPABASE-ONLY DATA LAYER ====================
+      // ==================== DATA LAYER (LOCAL PREVIEW + SUPABASE) ====================
+      const saveData = () => {
+        if (IS_LOCAL_PREVIEW) {
+          try {
+            localStorage.setItem(LOCAL_PREVIEW_STORAGE_KEY, JSON.stringify(members));
+          } catch (err) {
+            console.warn('Local preview save error:', err);
+          }
+          return;
+        }
+        if (window.FamilyCloud?.isConfigured()) {
+          window.FamilyCloud.upsertMembers(members).catch((err) => {
+            console.error('Supabase sync error:', err);
+            showToast('Gagal menyimpan perubahan ke cloud');
+          });
+        }
+      };
+
       const loadDataFromCloud = async () => {
         window.ChildOrder?.ensureModalControls(memberForm);
+
+        if (IS_LOCAL_PREVIEW) {
+          document.getElementById('localPreviewBadge')?.classList.remove('hidden');
+          document.getElementById('btnResetLocalPreview')?.classList.remove('hidden');
+          let loaded = null;
+          try {
+            const cached = localStorage.getItem(LOCAL_PREVIEW_STORAGE_KEY);
+            if (cached) {
+              const parsed = JSON.parse(cached);
+              if (Array.isArray(parsed) && parsed.length > 0) loaded = parsed;
+            }
+          } catch (e) {
+            console.warn('Failed reading local preview cache:', e);
+          }
+          if (!loaded) {
+            loaded = JSON.parse(JSON.stringify(window.BOOKLET_FAMILY_DATA));
+            try { localStorage.setItem(LOCAL_PREVIEW_STORAGE_KEY, JSON.stringify(loaded)); } catch (_) {}
+          } else {
+            // Merge any newly added non-empty photos from booklet-data.js into cached members missing photos
+            const bookletPhotoById = new Map();
+            window.BOOKLET_FAMILY_DATA.forEach(item => {
+              if (item && item.id && item.photo) bookletPhotoById.set(item.id, item.photo);
+            });
+            let mergedPhotos = false;
+            loaded.forEach(m => {
+              if (m && m.id && !m.photo && bookletPhotoById.has(m.id)) {
+                m.photo = bookletPhotoById.get(m.id);
+                mergedPhotos = true;
+              }
+            });
+            if (mergedPhotos) {
+              try { localStorage.setItem(LOCAL_PREVIEW_STORAGE_KEY, JSON.stringify(loaded)); } catch (_) {}
+            }
+          }
+          members = loaded;
+          updateOrientationToggleUI();
+          renderTree();
+          renderBranchFilters();
+          if (currentView === 'directory') renderDirectory();
+          resetView();
+          return;
+        }
+
         if (!window.FamilyCloud?.isConfigured()) {
           showToast('Supabase belum terkonfigurasi');
           return;
@@ -501,7 +742,9 @@
 
           if (Array.isArray(cloudMembers)) {
             members = cloudMembers;
+            updateOrientationToggleUI();
             renderTree();
+            renderBranchFilters();
             if (currentView === 'directory') renderDirectory();
             resetView();
           }
@@ -511,10 +754,46 @@
         }
       };
 
+      // ==================== ORIENTATION TOGGLE ====================
+      const updateOrientationToggleUI = () => {
+        if (!btnOrientVertical || !btnOrientHorizontal) return;
+        const activeCls = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap bg-sage-500 text-white shadow-xs';
+        const inactiveCls = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition whitespace-nowrap text-charcoal-700 hover:text-charcoal-900 hover:bg-cream-100';
+        const isHoriz = treeOrientation === 'horizontal';
+        btnOrientVertical.className = isHoriz ? inactiveCls : activeCls;
+        btnOrientHorizontal.className = isHoriz ? activeCls : inactiveCls;
+        btnOrientVertical.setAttribute('aria-pressed', String(!isHoriz));
+        btnOrientHorizontal.setAttribute('aria-pressed', String(isHoriz));
+      };
+
+      const setTreeOrientation = (orientation) => {
+        if (orientation !== 'vertical' && orientation !== 'horizontal') return;
+        if (treeOrientation === orientation) return;
+        treeOrientation = orientation;
+        try { localStorage.setItem(ORIENTATION_STORAGE_KEY, orientation); } catch (_) {}
+        updateOrientationToggleUI();
+        renderTree();
+        resetView();
+      };
+
+      btnOrientVertical?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setTreeOrientation('vertical');
+      });
+      btnOrientHorizontal?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        setTreeOrientation('horizontal');
+      });
+
       // ==================== LAYOUT ENGINE ====================
       const computeLayout = () => {
         positions = new Map();
-        if (members.length === 0) return;
+        activeGenerations = [];
+        const visibleMembers = getVisibleMembers();
+        if (visibleMembers.length === 0) return;
+        const visibleIds = new Set(visibleMembers.map(m => m.id));
+        const getVisibleById = (id) => visibleIds.has(id) ? getById(id) : null;
+        const isHoriz = treeOrientation === 'horizontal';
 
         // 1. Determine Generation depth for each member
         const genMap = new Map();
@@ -522,16 +801,17 @@
           if (genMap.has(id)) return genMap.get(id);
           if (visiting.has(id)) return 0;
           visiting.add(id);
-          const m = getById(id);
+          const m = getVisibleById(id);
           if (!m) return 0;
           let g = 0;
-          if (m.parentIds && m.parentIds.length > 0) {
-            g = Math.max(...m.parentIds.map(pid => getGen(pid, new Set(visiting)) + 1));
+          const validPids = (m.parentIds || []).filter(pid => visibleIds.has(pid));
+          if (validPids.length > 0) {
+            g = Math.max(...validPids.map(pid => getGen(pid, new Set(visiting)) + 1));
           }
           genMap.set(id, g);
           return g;
         };
-        members.forEach(m => getGen(m.id));
+        visibleMembers.forEach(m => getGen(m.id));
 
         // Align spouses to the same generation
         let changed = true;
@@ -539,7 +819,7 @@
         while (changed && guard < 10) {
           changed = false;
           guard++;
-          members.forEach(m => {
+          visibleMembers.forEach(m => {
             if (m.spouseId && genMap.has(m.spouseId)) {
               const g1 = genMap.get(m.id);
               const g2 = genMap.get(m.spouseId);
@@ -555,19 +835,19 @@
 
         // Normalize generations so minimum is 0
         const minGen = Math.min(...genMap.values());
-        members.forEach(m => genMap.set(m.id, genMap.get(m.id) - minGen));
+        visibleMembers.forEach(m => genMap.set(m.id, genMap.get(m.id) - minGen));
 
         // 2. Build recursive family-unit tree
         const placed = new Set();
 
         const buildUnit = (personId) => {
-          const p = getById(personId);
+          const p = getVisibleById(personId);
           if (!p || placed.has(p.id)) return null;
           placed.add(p.id);
 
           let spouse = null;
           if (p.spouseId && !placed.has(p.spouseId)) {
-            const s = getById(p.spouseId);
+            const s = getVisibleById(p.spouseId);
             if (s) {
               spouse = s;
               placed.add(s.id);
@@ -576,7 +856,7 @@
 
           // Collect unique children of p or spouse & sort by childOrder (oldest -> youngest)
           const childIds = new Set();
-          members.forEach(m => {
+          visibleMembers.forEach(m => {
             if (m.parentIds && (m.parentIds.includes(p.id) || (spouse && m.parentIds.includes(spouse.id)))) {
               childIds.add(m.id);
             }
@@ -589,7 +869,7 @@
             if (cu) childrenUnits.push(cu);
           });
 
-          // Keep Male on the left when paired for visual consistency
+          // Keep Male first (left in vertical, top in horizontal) when paired for visual consistency
           let left = p;
           let right = spouse;
           if (right && p.gender === 'F' && right.gender === 'M') {
@@ -597,17 +877,19 @@
             right = p;
           }
 
-          const unitW = right ? (CARD_W * 2 + SPOUSE_GAP) : CARD_W;
-          return { left, right, unitW, children: childrenUnits, gen: genMap.get(p.id) || 0, subtreeW: unitW };
+          const unitSpan = isHoriz
+            ? (right ? (CARD_H * 2 + SPOUSE_GAP_V) : CARD_H)
+            : (right ? (CARD_W * 2 + SPOUSE_GAP) : CARD_W);
+          return { left, right, unitSpan, children: childrenUnits, gen: genMap.get(p.id) || 0, subtreeSpan: unitSpan };
         };
 
         // Start from roots (sorted by childOrder)
-        const roots = sortMembersList(members.filter(m => {
-          const hasParent = m.parentIds && m.parentIds.some(pid => getById(pid));
+        const roots = sortMembersList(visibleMembers.filter(m => {
+          const hasParent = m.parentIds && m.parentIds.some(pid => getVisibleById(pid));
           if (hasParent) return false;
           if (m.spouseId) {
-            const sp = getById(m.spouseId);
-            if (sp && sp.parentIds && sp.parentIds.some(pid => getById(pid))) return false;
+            const sp = getVisibleById(m.spouseId);
+            if (sp && sp.parentIds && sp.parentIds.some(pid => getVisibleById(pid))) return false;
           }
           return true;
         }));
@@ -618,77 +900,225 @@
           if (u) rootUnits.push(u);
         });
         // Fallback for any disconnected/cyclic members
-        sortMembersList(members).forEach(m => {
+        sortMembersList(visibleMembers).forEach(m => {
           if (!placed.has(m.id)) {
             const u = buildUnit(m.id);
             if (u) rootUnits.push(u);
           }
         });
 
-        // 3. Calculate subtree widths bottom-up
-        const calcWidth = (u) => {
+        // 3. Calculate subtree spans bottom-up
+        const siblingGap = isHoriz ? SIBLING_GAP_H : SIBLING_GAP;
+        const calcSpan = (u) => {
           if (u.children.length === 0) {
-            u.subtreeW = u.unitW;
-            return u.subtreeW;
+            u.subtreeSpan = u.unitSpan;
+            return u.subtreeSpan;
           }
-          const childrenTotal = u.children.reduce((acc, c) => acc + calcWidth(c), 0) +
-            SIBLING_GAP * (u.children.length - 1);
-          u.subtreeW = Math.max(u.unitW, childrenTotal);
-          return u.subtreeW;
+          const childrenTotal = u.children.reduce((acc, c) => acc + calcSpan(c), 0) +
+            siblingGap * (u.children.length - 1);
+          u.subtreeSpan = Math.max(u.unitSpan, childrenTotal);
+          return u.subtreeSpan;
         };
-        rootUnits.forEach(calcWidth);
+        rootUnits.forEach(calcSpan);
 
-        // 4. Assign (x, y) coordinates top-down
+        // 4. Assign (x, y) coordinates
         let maxX = 0;
         let maxY = 0;
 
-        const assignPos = (u, startX) => {
-          const centerX = startX + u.subtreeW / 2;
-          const unitLeftX = centerX - u.unitW / 2;
-          const y = CANVAS_PAD + u.gen * (CARD_H + LEVEL_GAP);
+        if (isHoriz) {
+          // Horizontal (Left -> Right): Generation columns along X, spouses stacked vertically in the same column
+          const assignPosHoriz = (u, startY) => {
+            const centerY = startY + u.subtreeSpan / 2;
+            const unitTopY = centerY - u.unitSpan / 2;
+            const x = CANVAS_PAD + u.gen * (CARD_W + LEVEL_GAP_H);
 
-          positions.set(u.left.id, { x: unitLeftX, y, gen: u.gen });
-          if (u.right) {
-            positions.set(u.right.id, { x: unitLeftX + CARD_W + SPOUSE_GAP, y, gen: u.gen });
-          }
+            positions.set(u.left.id, { x, y: unitTopY, gen: u.gen });
+            if (u.right) {
+              positions.set(u.right.id, { x, y: unitTopY + CARD_H + SPOUSE_GAP_V, gen: u.gen });
+            }
 
-          maxX = Math.max(maxX, unitLeftX + u.unitW);
-          maxY = Math.max(maxY, y + CARD_H);
+            maxX = Math.max(maxX, x + CARD_W);
+            maxY = Math.max(maxY, unitTopY + u.unitSpan);
 
-          if (u.children.length > 0) {
-            const childrenTotal = u.children.reduce((acc, c) => acc + c.subtreeW, 0) +
-              SIBLING_GAP * (u.children.length - 1);
-            let childX = centerX - childrenTotal / 2;
-            u.children.forEach(c => {
-              assignPos(c, childX);
-              childX += c.subtreeW + SIBLING_GAP;
-            });
-          }
-        };
+            if (u.children.length > 0) {
+              const childrenTotal = u.children.reduce((acc, c) => acc + c.subtreeSpan, 0) +
+                SIBLING_GAP_H * (u.children.length - 1);
+              let childY = centerY - childrenTotal / 2;
+              u.children.forEach(c => {
+                assignPosHoriz(c, childY);
+                childY += c.subtreeSpan + SIBLING_GAP_H;
+              });
+            }
+          };
 
-        let curX = CANVAS_PAD;
-        rootUnits.forEach(u => {
-          assignPos(u, curX);
-          curX += u.subtreeW + SIBLING_GAP * 1.5;
+          let curY = CANVAS_PAD;
+          rootUnits.forEach(u => {
+            assignPosHoriz(u, curY);
+            curY += u.subtreeSpan + SIBLING_GAP_H * 1.5;
+          });
+        } else {
+          // Vertical (Top -> Bottom): Generation rows along Y, spouses side-by-side
+          const assignPosVert = (u, startX) => {
+            const centerX = startX + u.subtreeSpan / 2;
+            const unitLeftX = centerX - u.unitSpan / 2;
+            const y = CANVAS_PAD + u.gen * (CARD_H + LEVEL_GAP);
+
+            positions.set(u.left.id, { x: unitLeftX, y, gen: u.gen });
+            if (u.right) {
+              positions.set(u.right.id, { x: unitLeftX + CARD_W + SPOUSE_GAP, y, gen: u.gen });
+            }
+
+            maxX = Math.max(maxX, unitLeftX + u.unitSpan);
+            maxY = Math.max(maxY, y + CARD_H);
+
+            if (u.children.length > 0) {
+              const childrenTotal = u.children.reduce((acc, c) => acc + c.subtreeSpan, 0) +
+                SIBLING_GAP * (u.children.length - 1);
+              let childX = centerX - childrenTotal / 2;
+              u.children.forEach(c => {
+                assignPosVert(c, childX);
+                childX += c.subtreeSpan + SIBLING_GAP;
+              });
+            }
+          };
+
+          let curX = CANVAS_PAD;
+          rootUnits.forEach(u => {
+            assignPosVert(u, curX);
+            curX += u.subtreeSpan + SIBLING_GAP * 1.5;
+          });
+        }
+
+        // Collect sorted generation summary for dashed dividers & pinned labels
+        const genCounts = new Map();
+        positions.forEach(p => {
+          genCounts.set(p.gen, (genCounts.get(p.gen) || 0) + 1);
         });
+        activeGenerations = Array.from(genCounts.entries())
+          .sort((a, b) => a[0] - b[0])
+          .map(([gen, count]) => ({ gen, count }));
 
-        canvasSize = { width: maxX + CANVAS_PAD, height: maxY + CANVAS_PAD };
+        canvasSize = { width: Math.max(maxX + CANVAS_PAD, 400), height: Math.max(maxY + CANVAS_PAD, 400) };
+      };
+
+      // ==================== GENERATION LABELS OVERLAY ====================
+      const renderGenLabelsOverlay = () => {
+        if (!genLabelsOverlay) return;
+        if (activeGenerations.length === 0) {
+          genLabelsOverlay.innerHTML = '';
+          return;
+        }
+        genLabelsOverlay.innerHTML = activeGenerations.map(({ gen, count }) => `
+          <div
+            data-gen-label="${gen}"
+            class="absolute inline-flex items-center gap-1.5 bg-cream-100/95 backdrop-blur-xs border border-cream-300 text-charcoal-700 text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-xs whitespace-nowrap"
+          >
+            <span class="gen-label-full">Generasi ${gen + 1}</span>
+            <span class="gen-label-short hidden">Gen ${gen + 1}</span>
+            <span class="gen-label-count text-[10px] font-medium text-sage-600/80">(${count})</span>
+          </div>
+        `).join('');
+        updateGenLabelPositions();
+      };
+
+      const updateGenLabelPositions = () => {
+        if (!genLabelsOverlay) return;
+        const pills = genLabelsOverlay.querySelectorAll('[data-gen-label]');
+        if (pills.length === 0) return;
+
+        const vw = treeViewContainer.clientWidth || window.innerWidth;
+        const vh = treeViewContainer.clientHeight || window.innerHeight;
+        const isHoriz = treeOrientation === 'horizontal';
+        const isNarrow = vw < 640;
+
+        if (isHoriz) {
+          const colStepPx = (CARD_W + LEVEL_GAP_H) * transform.scale;
+          const useCompact = isNarrow || colStepPx < 108;
+          const hideCount = colStepPx < 130;
+          const hideAll = colStepPx < 42;
+
+          pills.forEach(el => {
+            if (hideAll) {
+              el.style.display = 'none';
+              return;
+            }
+            const g = Number(el.dataset.genLabel);
+            const colCenterX = CANVAS_PAD + g * (CARD_W + LEVEL_GAP_H) + CARD_W / 2;
+            const screenX = transform.x + colCenterX * transform.scale;
+
+            if (screenX < 38 || screenX > vw - 38) {
+              el.style.display = 'none';
+              return;
+            }
+            el.style.display = '';
+            el.style.left = `${Math.round(screenX)}px`;
+            el.style.top = '58px';
+            el.style.transform = 'translateX(-50%)';
+            el.querySelector('.gen-label-full')?.classList.toggle('hidden', useCompact);
+            el.querySelector('.gen-label-short')?.classList.toggle('hidden', !useCompact);
+            el.querySelector('.gen-label-count')?.classList.toggle('hidden', hideCount);
+          });
+        } else {
+          const rowStepPx = (CARD_H + LEVEL_GAP) * transform.scale;
+          const useCompact = isNarrow || rowStepPx < 44;
+          const hideCount = isNarrow || rowStepPx < 54;
+          const hideAll = rowStepPx < 24;
+
+          pills.forEach(el => {
+            if (hideAll) {
+              el.style.display = 'none';
+              return;
+            }
+            const g = Number(el.dataset.genLabel);
+            const rowCenterY = CANVAS_PAD + g * (CARD_H + LEVEL_GAP) + CARD_H / 2;
+            const screenY = transform.y + rowCenterY * transform.scale;
+
+            if (screenY < 64 || screenY > vh - 58) {
+              el.style.display = 'none';
+              return;
+            }
+            el.style.display = '';
+            el.style.left = '14px';
+            el.style.top = `${Math.round(screenY)}px`;
+            el.style.transform = 'translateY(-50%)';
+            el.querySelector('.gen-label-full')?.classList.toggle('hidden', useCompact);
+            el.querySelector('.gen-label-short')?.classList.toggle('hidden', !useCompact);
+            el.querySelector('.gen-label-count')?.classList.toggle('hidden', hideCount);
+          });
+        }
       };
 
       // ==================== RENDER TREE ====================
       const renderTree = () => {
         computeLayout();
+        const isHoriz = treeOrientation === 'horizontal';
 
         treeSvg.setAttribute('width', canvasSize.width);
         treeSvg.setAttribute('height', canvasSize.height);
         treeNodes.style.width = `${canvasSize.width}px`;
         treeNodes.style.height = `${canvasSize.height}px`;
 
-        // Build SVG connectors
+        // Build SVG layer (generation dividers first, then connectors on top)
         let svgHtml = '';
-        const drawnCouples = new Set();
 
-        // Spouse lines with heart badge
+        // 1. Dashed Generation Divider Lines
+        if (activeGenerations.length > 1) {
+          const maxGen = activeGenerations[activeGenerations.length - 1].gen;
+          for (let g = 1; g <= maxGen; g++) {
+            if (isHoriz) {
+              const colX = CANVAS_PAD + g * (CARD_W + LEVEL_GAP_H);
+              const divX = colX - 24;
+              svgHtml += `<line x1="${divX}" y1="24" x2="${divX}" y2="${canvasSize.height - 24}" stroke="#C8BFAE" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.85" />`;
+            } else {
+              const rowY = CANVAS_PAD + g * (CARD_H + LEVEL_GAP);
+              const divY = rowY - 26;
+              svgHtml += `<line x1="24" y1="${divY}" x2="${canvasSize.width - 24}" y2="${divY}" stroke="#C8BFAE" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.85" />`;
+            }
+          }
+        }
+
+        // 2. Spouse lines with heart badge
+        const drawnCouples = new Set();
         members.forEach(m => {
           if (!m.spouseId) return;
           const key = [m.id, m.spouseId].sort().join('--');
@@ -698,21 +1128,36 @@
           if (!p1 || !p2) return;
           drawnCouples.add(key);
 
-          const left = p1.x <= p2.x ? p1 : p2;
-          const right = p1.x <= p2.x ? p2 : p1;
-          const x1 = left.x + CARD_W;
-          const x2 = right.x;
-          const y = left.y + CARD_H / 2;
-          const midX = (x1 + x2) / 2;
+          if (isHoriz) {
+            const top = p1.y <= p2.y ? p1 : p2;
+            const bottom = p1.y <= p2.y ? p2 : p1;
+            const x = top.x + CARD_W / 2;
+            const y1 = top.y + CARD_H;
+            const y2 = bottom.y;
+            const midY = (y1 + y2) / 2;
 
-          svgHtml += `
-            <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#C47D61" stroke-width="2" stroke-dasharray="4 3" opacity="0.85" />
-            <circle cx="${midX}" cy="${y}" r="10" fill="#FFFFFF" stroke="#F5E3DA" stroke-width="1.5" />
-            <path transform="translate(${midX - 5.5}, ${y - 5.2}) scale(0.55)" fill="#C47D61" d="M10 17.657l-6.828-6.829a4 4 0 015.656-5.656L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657z" />
-          `;
+            svgHtml += `
+              <line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="#C47D61" stroke-width="2" stroke-dasharray="4 3" opacity="0.85" />
+              <circle cx="${x}" cy="${midY}" r="10" fill="#FFFFFF" stroke="#F5E3DA" stroke-width="1.5" />
+              <path transform="translate(${x - 5.5}, ${midY - 5.2}) scale(0.55)" fill="#C47D61" d="M10 17.657l-6.828-6.829a4 4 0 015.656-5.656L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657z" />
+            `;
+          } else {
+            const left = p1.x <= p2.x ? p1 : p2;
+            const right = p1.x <= p2.x ? p2 : p1;
+            const x1 = left.x + CARD_W;
+            const x2 = right.x;
+            const y = left.y + CARD_H / 2;
+            const midX = (x1 + x2) / 2;
+
+            svgHtml += `
+              <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="#C47D61" stroke-width="2" stroke-dasharray="4 3" opacity="0.85" />
+              <circle cx="${midX}" cy="${y}" r="10" fill="#FFFFFF" stroke="#F5E3DA" stroke-width="1.5" />
+              <path transform="translate(${midX - 5.5}, ${y - 5.2}) scale(0.55)" fill="#C47D61" d="M10 17.657l-6.828-6.829a4 4 0 015.656-5.656L10 6.343l1.172-1.171a4 4 0 115.656 5.656L10 17.657z" />
+            `;
+          }
         });
 
-        // Parent -> Children orthogonal rounded connectors
+        // 3. Parent -> Children orthogonal connectors
         const groups = new Map();
         members.forEach(child => {
           if (!child.parentIds || child.parentIds.length === 0) return;
@@ -724,44 +1169,89 @@
         });
 
         groups.forEach(({ parentIds, children }) => {
-          let startX = 0;
-          let startY = 0;
-          if (parentIds.length >= 2) {
-            const pA = positions.get(parentIds[0]);
-            const pB = positions.get(parentIds[1]);
-            const left = pA.x <= pB.x ? pA : pB;
-            const right = pA.x <= pB.x ? pB : pA;
-            startX = (left.x + CARD_W + right.x) / 2;
-            startY = left.y + CARD_H / 2 + 10; // from heart bottom
+          if (isHoriz) {
+            let startX = 0;
+            let startY = 0;
+            if (parentIds.length >= 2) {
+              const pA = positions.get(parentIds[0]);
+              const pB = positions.get(parentIds[1]);
+              const top = pA.y <= pB.y ? pA : pB;
+              const bottom = pA.y <= pB.y ? pB : pA;
+              const stackedAdjacent = Math.abs(top.x - bottom.x) < 2 &&
+                Math.abs((bottom.y - (top.y + CARD_H)) - SPOUSE_GAP_V) < 6;
+              startX = stackedAdjacent ? (top.x + CARD_W / 2 + 10) : (Math.max(top.x, bottom.x) + CARD_W);
+              startY = (top.y + CARD_H + bottom.y) / 2;
+            } else {
+              const pA = positions.get(parentIds[0]);
+              startX = pA.x + CARD_W;
+              startY = pA.y + CARD_H / 2;
+            }
+
+            const childPoints = children
+              .map(cid => positions.get(cid))
+              .filter(Boolean)
+              .map(cp => ({ x: cp.x, y: cp.y + CARD_H / 2 }));
+
+            if (childPoints.length === 0) return;
+            const minChildX = Math.min(...childPoints.map(p => p.x));
+            const midX = minChildX - LEVEL_GAP_H * 0.45;
+
+            svgHtml += `<path d="M ${startX} ${startY} L ${midX} ${startY}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />`;
+
+            const ys = childPoints.map(p => p.y).concat([startY]);
+            const minY = Math.min(...ys);
+            const maxY = Math.max(...ys);
+            if (maxY - minY > 1) {
+              svgHtml += `<path d="M ${midX} ${minY} L ${midX} ${maxY}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />`;
+            }
+
+            childPoints.forEach(cp => {
+              svgHtml += `
+                <path d="M ${midX} ${cp.y} L ${cp.x} ${cp.y}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />
+                <circle cx="${cp.x}" cy="${cp.y}" r="3.5" fill="#5A7263" />
+              `;
+            });
           } else {
-            const pA = positions.get(parentIds[0]);
-            startX = pA.x + CARD_W / 2;
-            startY = pA.y + CARD_H;
+            let startX = 0;
+            let startY = 0;
+            if (parentIds.length >= 2) {
+              const pA = positions.get(parentIds[0]);
+              const pB = positions.get(parentIds[1]);
+              const left = pA.x <= pB.x ? pA : pB;
+              const right = pA.x <= pB.x ? pB : pA;
+              startX = (left.x + CARD_W + right.x) / 2;
+              startY = left.y + CARD_H / 2 + 10; // from heart bottom
+            } else {
+              const pA = positions.get(parentIds[0]);
+              startX = pA.x + CARD_W / 2;
+              startY = pA.y + CARD_H;
+            }
+
+            const childPoints = children
+              .map(cid => positions.get(cid))
+              .filter(Boolean)
+              .map(cp => ({ x: cp.x + CARD_W / 2, y: cp.y }));
+
+            if (childPoints.length === 0) return;
+            const minChildY = Math.min(...childPoints.map(p => p.y));
+            const midY = minChildY - LEVEL_GAP * 0.45;
+
+            svgHtml += `<path d="M ${startX} ${startY} L ${startX} ${midY}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />`;
+
+            const xs = childPoints.map(p => p.x).concat([startX]);
+            const minX = Math.min(...xs);
+            const maxX = Math.max(...xs);
+            if (maxX - minX > 1) {
+              svgHtml += `<path d="M ${minX} ${midY} L ${maxX} ${midY}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />`;
+            }
+
+            childPoints.forEach(cp => {
+              svgHtml += `
+                <path d="M ${cp.x} ${midY} L ${cp.x} ${cp.y}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />
+                <circle cx="${cp.x}" cy="${cp.y}" r="3.5" fill="#5A7263" />
+              `;
+            });
           }
-
-          const childPoints = children
-            .map(cid => positions.get(cid))
-            .filter(Boolean)
-            .map(cp => ({ x: cp.x + CARD_W / 2, y: cp.y }));
-
-          if (childPoints.length === 0) return;
-          const midY = childPoints[0].y - LEVEL_GAP * 0.45;
-
-          svgHtml += `<path d="M ${startX} ${startY} L ${startX} ${midY}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />`;
-
-          const xs = childPoints.map(p => p.x).concat([startX]);
-          const minX = Math.min(...xs);
-          const maxX = Math.max(...xs);
-          if (maxX - minX > 1) {
-            svgHtml += `<path d="M ${minX} ${midY} L ${maxX} ${midY}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />`;
-          }
-
-          childPoints.forEach(cp => {
-            svgHtml += `
-              <path d="M ${cp.x} ${midY} L ${cp.x} ${cp.y}" fill="none" stroke="#8FA396" stroke-width="2" stroke-linecap="round" />
-              <circle cx="${cp.x}" cy="${cp.y}" r="3.5" fill="#5A7263" />
-            `;
-          });
         });
 
         treeSvg.innerHTML = svgHtml;
@@ -780,6 +1270,7 @@
           const topBarColor = isMale ? 'bg-sage-500' : 'bg-terracotta-500';
           const years = getYearRange(m);
           const orderBadge = getOrderBadge(m);
+          const deceased = isMemberDeceased(m);
 
           nodesHtml += `
             <div
@@ -790,11 +1281,11 @@
               <div class="absolute top-0 left-0 right-0 h-1 ${topBarColor} opacity-80"></div>
               <div class="flex items-center gap-3">
                 ${m.photo
-                  ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-10 h-10 rounded-full object-cover shrink-0 shadow-sm" />`
+                  ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-10 h-10 rounded-full object-cover shrink-0 shadow-sm" />`
                   : `<div class="w-10 h-10 rounded-full ${avatarBg} flex items-center justify-center text-xs font-bold shrink-0 shadow-sm">${getInitials(m.name)}</div>`
                 }
                 <div class="min-w-0 flex-1">
-                  <div class="text-[13px] font-semibold text-charcoal-900 truncate leading-tight">${escapeHtml(m.name)}</div>
+                  <div class="text-[13px] font-semibold text-charcoal-900 truncate leading-tight ${deceased ? 'pr-8' : ''}">${escapeHtml(m.name)}</div>
                   <div class="flex items-center gap-1.5 mt-0.5 min-w-0">
                     <span class="text-[11px] text-charcoal-700/70 truncate">${escapeHtml(m.label || (isMale ? 'Laki-laki' : 'Perempuan'))}</span>
                     ${orderBadge}
@@ -802,7 +1293,7 @@
                   ${years ? `<div class="text-[10px] font-medium text-sage-600/90 mt-0.5">${escapeHtml(years)}</div>` : ''}
                 </div>
               </div>
-              ${m.deathYear ? `<span class="absolute top-2 right-2.5 w-2 h-2 rounded-full bg-charcoal-700/30" title="Almarhum/ah"></span>` : ''}
+              ${deceased ? `<span class="absolute top-1.5 right-2 px-1.5 py-0.5 rounded bg-cream-200/95 text-charcoal-700 text-[9px] font-semibold leading-none" title="${isMale ? 'Almarhum' : 'Almarhumah'}">${isMale ? 'Alm.' : 'Almh.'}</span>` : ''}
             </div>
           `;
         });
@@ -817,6 +1308,7 @@
           });
         });
 
+        renderGenLabelsOverlay();
         updateStatusBar();
       };
 
@@ -825,27 +1317,65 @@
       }[c]));
 
       const updateStatusBar = () => {
-        statusMembers.textContent = `${members.length} Anggota`;
+        const visibleCount = getVisibleMembers().length;
+        statusMembers.textContent = activeBranchId === 'all'
+          ? `${members.length} Anggota`
+          : `${visibleCount} dari ${members.length} Anggota`;
         const gens = new Set();
         positions.forEach(p => gens.add(p.gen));
-        statusGenerations.textContent = `${gens.size || (members.length ? 1 : 0)} Generasi`;
+        statusGenerations.textContent = `${gens.size || (visibleCount ? 1 : 0)} Generasi`;
       };
 
       // ==================== PAN & ZOOM (WITH PINCH-TO-ZOOM) ====================
       const applyTransform = () => {
         canvasStage.style.transform = `translate(${transform.x}px, ${transform.y}px) scale(${transform.scale})`;
         zoomLevelLabel.textContent = `${Math.round(transform.scale * 100)}%`;
+        updateGenLabelPositions();
+      };
+
+      const fitAllView = () => {
+        const vw = treeViewContainer.clientWidth || window.innerWidth;
+        const vh = treeViewContainer.clientHeight || window.innerHeight;
+        const scaleX = (vw - 40) / canvasSize.width;
+        const scaleY = (vh - 60) / canvasSize.height;
+        const fitScale = Math.min(Math.max(Math.min(scaleX, scaleY), 0.08), 1.05);
+        transform.scale = fitScale;
+        transform.x = (vw - canvasSize.width * fitScale) / 2;
+        transform.y = Math.max((vh - canvasSize.height * fitScale) / 2, treeOrientation === 'horizontal' ? 74 : 44);
+        applyTransform();
       };
 
       const resetView = () => {
         const vw = treeViewContainer.clientWidth || window.innerWidth;
         const vh = treeViewContainer.clientHeight || window.innerHeight;
         const scaleX = (vw - 40) / canvasSize.width;
-        const scaleY = (vh - 40) / canvasSize.height;
-        const fitScale = Math.min(Math.max(Math.min(scaleX, scaleY), 0.45), 1.05);
+        const scaleY = (vh - 60) / canvasSize.height;
+        const rawFit = Math.min(scaleX, scaleY);
+
+        if (rawFit < 0.32) {
+          const { root } = getTopBranches();
+          const rootPos = root ? positions.get(root.id) : null;
+          const targetScale = 0.62;
+          transform.scale = targetScale;
+
+          if (treeOrientation === 'horizontal') {
+            const focusX = rootPos ? rootPos.x : CANVAS_PAD;
+            const focusY = rootPos ? (rootPos.y + CARD_H / 2) : (canvasSize.height / 2);
+            transform.x = 54 - focusX * targetScale;
+            transform.y = vh / 2 - focusY * targetScale;
+          } else {
+            const focusX = rootPos ? (rootPos.x + CARD_W / 2) : (canvasSize.width / 2);
+            transform.x = vw / 2 - focusX * targetScale;
+            transform.y = 54;
+          }
+          applyTransform();
+          return;
+        }
+
+        const fitScale = Math.min(Math.max(rawFit, 0.32), 1.05);
         transform.scale = fitScale;
         transform.x = (vw - canvasSize.width * fitScale) / 2;
-        transform.y = Math.max((vh - canvasSize.height * fitScale) / 2, 24);
+        transform.y = Math.max((vh - canvasSize.height * fitScale) / 2, treeOrientation === 'horizontal' ? 74 : 48);
         applyTransform();
       };
 
@@ -874,7 +1404,7 @@
         const rect = treeViewContainer.getBoundingClientRect();
         const cx = (clientX ?? rect.left + rect.width / 2) - rect.left;
         const cy = (clientY ?? rect.top + rect.height / 2) - rect.top;
-        const newScale = Math.min(Math.max(transform.scale * factor, 0.3), 2.2);
+        const newScale = Math.min(Math.max(transform.scale * factor, 0.08), 2.2);
         const ratio = newScale / transform.scale;
         transform.x = cx - (cx - transform.x) * ratio;
         transform.y = cy - (cy - transform.y) * ratio;
@@ -890,6 +1420,7 @@
 
       treeViewContainer.addEventListener('mousedown', (e) => {
         if (e.button !== 0) return;
+        if (e.target.closest('.canvas-ui-control, #branchFilterBar, button')) return;
         isDragging = true;
         dragMoved = false;
         dragStart = { x: e.clientX - transform.x, y: e.clientY - transform.y };
@@ -914,6 +1445,7 @@
       });
 
       treeViewContainer.addEventListener('touchstart', (e) => {
+        if (e.target.closest('.canvas-ui-control, #branchFilterBar, button')) return;
         if (e.touches.length === 2) {
           isPinching = true;
           isDragging = false;
@@ -972,6 +1504,7 @@
       document.getElementById('btnZoomIn').addEventListener('click', () => zoomAt(1.2));
       document.getElementById('btnZoomOut').addEventListener('click', () => zoomAt(0.83));
       document.getElementById('btnResetView').addEventListener('click', resetView);
+      document.getElementById('btnFitAll').addEventListener('click', fitAllView);
 
       // ==================== DIRECTORY VIEW ====================
       const renderDirectory = () => {
@@ -987,8 +1520,12 @@
         }
 
         const grouped = new Map();
-        members.forEach(m => {
-          if (query && !m.name.toLowerCase().includes(query) && !(m.birthPlace || '').toLowerCase().includes(query)) return;
+        getVisibleMembers().forEach(m => {
+          const matchText = !query ||
+            m.name.toLowerCase().includes(query) ||
+            (m.label || '').toLowerCase().includes(query) ||
+            (m.birthPlace || '').toLowerCase().includes(query);
+          if (!matchText) return;
           const g = positions.has(m.id) ? positions.get(m.id).gen : 0;
           if (filterVal !== 'all' && String(g) !== filterVal) return;
           if (!grouped.has(g)) grouped.set(g, []);
@@ -1018,18 +1555,22 @@
                   const avatarBg = isMale ? 'bg-sage-500 text-white' : 'bg-terracotta-500 text-white';
                   const spouse = m.spouseId ? getById(m.spouseId) : null;
                   const orderBadge = getOrderBadge(m);
+                  const deceased = isMemberDeceased(m);
                   return `
                     <div data-dir-id="${m.id}" class="bg-white rounded-2xl border border-cream-300 hover:border-sage-500/60 p-4 shadow-sm hover:shadow-card transition cursor-pointer flex items-start gap-3.5">
                       ${m.photo
-                        ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-12 h-12 rounded-full object-cover shrink-0" />`
+                        ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-12 h-12 rounded-full object-cover shrink-0" />`
                         : `<div class="w-12 h-12 rounded-full ${avatarBg} flex items-center justify-center text-sm font-bold shrink-0">${getInitials(m.name)}</div>`
                       }
                       <div class="min-w-0 flex-1">
                         <div class="flex items-center justify-between gap-2">
                           <h4 class="font-semibold text-charcoal-900 truncate">${escapeHtml(m.name)}</h4>
-                          ${orderBadge}
+                          <div class="flex items-center gap-1 shrink-0">
+                            ${deceased ? `<span class="px-1.5 py-0.5 rounded bg-cream-200 text-charcoal-700 text-[10px] font-semibold">${isMale ? 'Alm.' : 'Almh.'}</span>` : ''}
+                            ${orderBadge}
+                          </div>
                         </div>
-                        <p class="text-xs text-charcoal-700/70 mt-0.5">${escapeHtml(m.label || (isMale ? 'Laki-laki' : 'Perempuan'))} ${getYearRange(m) ? `• ${escapeHtml(getYearRange(m))}` : ''}</p>
+                        <p class="text-xs text-charcoal-700/70 mt-0.5">${isMale ? 'Laki-laki' : 'Perempuan'}${m.label ? ` • Panggilan: ${escapeHtml(m.label)}` : ''} ${getYearRange(m) ? `• ${escapeHtml(getYearRange(m))}` : ''}</p>
                         ${m.birthPlace ? `<p class="text-xs text-sage-600 mt-1 truncate">${escapeHtml(m.birthPlace)}</p>` : ''}
                         ${spouse ? `<p class="text-[11px] text-terracotta-600 mt-1.5 truncate">♥ ${escapeHtml(spouse.name)}</p>` : ''}
                       </div>
@@ -1047,6 +1588,7 @@
       };
 
       directoryFilterGen.addEventListener('change', renderDirectory);
+      directoryFilterBranch?.addEventListener('change', () => setActiveBranch(directoryFilterBranch.value));
 
       const setView = (view) => {
         currentView = view;
@@ -1057,6 +1599,7 @@
           directoryViewContainer.classList.add('hidden');
           btnTree.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition bg-white text-sage-600 shadow-sm';
           btnDir.className = 'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition text-charcoal-700 hover:text-charcoal-900';
+          updateGenLabelPositions();
         } else {
           treeViewContainer.classList.add('hidden');
           directoryViewContainer.classList.remove('hidden');
@@ -1102,10 +1645,11 @@
               <h2 class="font-serif text-xl font-semibold text-charcoal-900 leading-tight">${escapeHtml(m.name)}</h2>
               <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
                 <span class="px-2 py-0.5 rounded-md border text-[11px] font-medium ${badgeClass}">
-                  ${escapeHtml(m.label || (isMale ? 'Laki-laki' : 'Perempuan'))}
+                  ${isMale ? 'Laki-laki' : 'Perempuan'}
                 </span>
+                ${m.label ? `<span class="px-2 py-0.5 rounded-md bg-cream-100 border border-cream-300 text-charcoal-800 text-[11px] font-medium">Panggilan: ${escapeHtml(m.label)}</span>` : ''}
                 ${orderBadge}
-                ${m.deathYear ? `<span class="px-2 py-0.5 rounded-md bg-cream-200 text-charcoal-700 text-[11px] font-medium">Almarhum${isMale ? '' : 'ah'}</span>` : ''}
+                ${isMemberDeceased(m) ? `<span class="px-2 py-0.5 rounded-md bg-cream-200 text-charcoal-700 text-[11px] font-semibold">Almarhum${isMale ? '' : 'ah'}</span>` : ''}
               </div>
             </div>
           </div>
@@ -1176,6 +1720,11 @@
         drawerBody.querySelectorAll('[data-jump-id]').forEach(btn => {
           btn.addEventListener('click', () => {
             const targetId = btn.dataset.jumpId;
+            if (!positions.has(targetId) && activeBranchId !== 'all') {
+              activeBranchId = 'all';
+              renderTree();
+              renderBranchFilters();
+            }
             openDrawer(targetId);
             if (currentView === 'tree') centerOnMember(targetId, true);
           });
@@ -1233,6 +1782,7 @@
           document.getElementById('formName').value = m.name || '';
           document.getElementById('formGender').value = m.gender || 'M';
           document.getElementById('formLabel').value = m.label || '';
+          document.getElementById('formIsDeceased').checked = isMemberDeceased(m);
           document.getElementById('formBirthYear').value = m.birthYear || '';
           document.getElementById('formDeathYear').value = m.deathYear || '';
           document.getElementById('formBirthPlace').value = m.birthPlace || '';
@@ -1240,6 +1790,7 @@
           if (orderInput) orderInput.value = m.childOrder || '';
         } else {
           draftPhoto = '';
+          document.getElementById('formIsDeceased').checked = false;
           if (orderInput) orderInput.value = '';
           const rel = targetId ? getById(targetId) : null;
           if (relationType === 'child' && rel) {
@@ -1296,12 +1847,14 @@
         }
 
         const rawOrder = document.getElementById('formChildOrder')?.value?.trim() || '';
+        const deathYearVal = document.getElementById('formDeathYear').value.trim();
         const payload = {
           name,
           gender: document.getElementById('formGender').value,
           label: document.getElementById('formLabel').value.trim(),
+          isDeceased: Boolean(document.getElementById('formIsDeceased').checked || deathYearVal),
           birthYear: document.getElementById('formBirthYear').value.trim(),
-          deathYear: document.getElementById('formDeathYear').value.trim(),
+          deathYear: deathYearVal,
           birthPlace: document.getElementById('formBirthPlace').value.trim(),
           bio: document.getElementById('formBio').value.trim(),
           childOrder: rawOrder,
@@ -1314,6 +1867,7 @@
             Object.assign(m, payload);
             saveData();
             renderTree();
+            renderBranchFilters();
             if (currentView === 'directory') renderDirectory();
             openDrawer(memberId);
             showToast(`Profil ${m.name} diperbarui.`);
@@ -1349,6 +1903,7 @@
           members.push(newMember);
           saveData();
           renderTree();
+          renderBranchFilters();
           if (currentView === 'directory') renderDirectory();
           openDrawer(memberId);
           if (currentView === 'tree') centerOnMember(memberId, true);
@@ -1370,6 +1925,7 @@
         });
         saveData();
         closeDrawer();
+        renderBranchFilters();
         if (currentView === 'directory') renderDirectory();
         showToast(`${target.name} dihapus.`);
       };
@@ -1386,6 +1942,7 @@
         }
         const matches = members.filter(m =>
           m.name.toLowerCase().includes(q) ||
+          (m.label && m.label.toLowerCase().includes(q)) ||
           (m.birthPlace && m.birthPlace.toLowerCase().includes(q))
         );
         if (matches.length === 0) {
@@ -1394,7 +1951,7 @@
           searchDropdown.innerHTML = matches.map(m => `
             <button data-search-id="${m.id}" class="w-full text-left px-3.5 py-2.5 hover:bg-cream-100 flex items-center gap-2.5 transition">
               ${m.photo
-                ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" class="w-7 h-7 rounded-full object-cover shrink-0" />`
+                ? `<img src="${escapeHtml(m.photo)}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-7 h-7 rounded-full object-cover shrink-0" />`
                 : `<span class="w-7 h-7 rounded-full ${m.gender === 'M' ? 'bg-sage-500' : 'bg-terracotta-500'} text-white text-[10px] font-bold flex items-center justify-center shrink-0">${getInitials(m.name)}</span>`
               }
               <div class="min-w-0">
@@ -1408,6 +1965,11 @@
             btn.addEventListener('click', () => {
               const id = btn.dataset.searchId;
               searchDropdown.classList.add('hidden');
+              if (!positions.has(id) && activeBranchId !== 'all') {
+                activeBranchId = 'all';
+                renderTree();
+                renderBranchFilters();
+              }
               setView('tree');
               centerOnMember(id, true);
               openDrawer(id);
@@ -1451,6 +2013,26 @@
 
       document.getElementById('btnAddFromDirectory').addEventListener('click', () => openMemberModal('add'));
 
+      document.getElementById('btnResetLocalPreview')?.addEventListener('click', () => {
+        dataMenuDropdown.classList.add('hidden');
+        if (!Array.isArray(window.BOOKLET_FAMILY_DATA)) return;
+        openConfirm(
+          'Reset Data Preview Lokal?',
+          'Seluruh perubahan percobaan di browser lokal akan dikembalikan ke data awal Booklet 2026 (database Supabase tetap tidak tersentuh).',
+          () => {
+            members = JSON.parse(JSON.stringify(window.BOOKLET_FAMILY_DATA));
+            activeBranchId = 'all';
+            saveData();
+            closeDrawer();
+            renderTree();
+            renderBranchFilters();
+            if (currentView === 'directory') renderDirectory();
+            resetView();
+            showToast(`Data preview di-reset (${members.length} anggota).`);
+          }
+        );
+      });
+
       document.getElementById('btnExportJson').addEventListener('click', () => {
         dataMenuDropdown.classList.add('hidden');
         const blob = new Blob([JSON.stringify(members, null, 2)], { type: 'application/json' });
@@ -1478,9 +2060,11 @@
             const parsed = JSON.parse(reader.result);
             if (!Array.isArray(parsed)) throw new Error('Format bukan array JSON');
             members = parsed;
+            activeBranchId = 'all';
             saveData();
             closeDrawer();
             renderTree();
+            renderBranchFilters();
             if (currentView === 'directory') renderDirectory();
             resetView();
             showToast(`Berhasil mengimpor ${members.length} anggota.`);
@@ -1503,6 +2087,7 @@
       });
 
       // ==================== INIT ====================
+      updateOrientationToggleUI();
       loadDataFromCloud();
       window.addEventListener('resize', () => {
         if (currentView === 'tree') resetView();
